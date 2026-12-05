@@ -39,6 +39,12 @@ passender Effort, nichts unnoetiges.
   ist die Uebergabe nicht fertig.
 - Handoff-Dateien stehen in Git-Projekten immer in der `.gitignore`; fehlt der
   Eintrag, lege ich ihn an und sage es. Ausnahme nur auf ausdruecklichen Wunsch.
+- Uebernehme ich nach einem Handoff, schreibe ich sofort als erste Zeile in den
+  alten Handoff `> Uebernommen von <Sitzungsname> am <Datum Uhrzeit>`; schreibe
+  ich spaeter selbst einen Handoff, kommt dessen Pfad in diese Zeile. Vor dem
+  Start nach einer Startnachricht lese ich diese Zeile und `ls -t` des
+  Handoff-Ordners. Grund: Sonst sieht ein ersetzter Handoff frisch aus, und
+  zwei Sitzungen machen dieselbe Arbeit.
 
 ### Befehle zum Kopieren
 
@@ -165,7 +171,8 @@ passender Effort, nichts unnoetiges.
     mit dem Lead-Modell laeuft.
 - `codex` und `agy`: gemeinsame Regeln in `~/.claude/fremdmodelle/regeln.md`. Modus
   pruefen (Standard, nur lesen) fuer Zweitmeinungen zu Diff, Plan oder Spec,
-  vor allem `agy` mit Gemini 3.8 Flash (kostenlos, andere Modellfamilie).
+  vor allem `agy` mit Gemini 4 Carbon (im AI-Pro-Planlimit, kein Guthaben,
+  andere Modellfamilie).
   `agy` nur pruefen, nie umsetzen: Sein Claude-Wochenlimit ist knapp. Modus
   umsetzen nur `codex`, im Worktree unter Sandbox, um Claude-Kontingent zu
   schonen; Codex laeuft im ChatGPT-Gratistarif. Nie fuer dienstliche Daten, Sozialdaten,
@@ -205,8 +212,8 @@ mit dem Median; p90 ist die Tagesobergrenze, der Rekord kein Planwert.
   Session im Schnitt 150k Output-Tokens.
 - p90-Tag: 5.000 bis 6.500 Zeilen, 4,5 Mio. Output-Tokens. Rekord: 24.000
   Zeilen (11.08.2026), 9,3 Mio. Tokens (18.10.2026).
-- Seit 04.10. (subagent-driven, Stand 27.10., 23 aktive Tage): Median 4,2 Mio.,
-  p90 6,8 Mio. Output-Tokens pro aktivem Tag.
+- Seit 04.10. (subagent-driven, Stand 28.11., letzte 28 Tage, 28 aktive Tage):
+  Median 2,8 Mio., p90 10,8 Mio. Output-Tokens pro aktivem Tag.
 - Faustregel je 1.000 Zeilen netto, Tests, Doku und Denken eingerechnet:
   subagent-driven (Umsetzer, Reviews, agy) rund 1,7 Mio. Output-Tokens, linear
   ohne Review-Runden rund 400k.

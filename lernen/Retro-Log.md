@@ -3,7 +3,7 @@ tags:
   - claude-code
   - retro
 status: aktiv
-aktualisiert: 2026-11-16
+aktualisiert: 2026-11-27
 source: claude
 chat_url: unbekannt
 ---
@@ -11,6 +11,28 @@ chat_url: unbekannt
 # Retro-Log Arbeitsweise Claude Code
 
 Datierte Eintraege, was an Regeln oder Settings geaendert wurde, warum, und ob es gewirkt hat. Neueste Eintraege oben.
+
+## 2026-11-26 Limit ausreizen bis zum Reset: Effort max, Fable als Lead überall
+
+### Änderung
+
+- Nyko am 26.11. gegen 17:40: restliches Wochenlimit verbrauchen, Effort auf `max`, überall Fable als Lead. Stand dabei: Woche 54 %, Reset Freitag, 27.11., 06:00.
+- `settings.json`: `env.CLAUDE_CODE_EFFORT_LEVEL = "max"` (Sicherung `settings.json.bak-2026-11-26`). `model` stand schon auf `fable`; nach dem Rückbau vom 20.11. wurde es wieder gesetzt, wann, ist nicht nachgesucht. CLAUDE.md unverändert, kein Ultracode, Modelle der Sub-Agents unverändert.
+- Rückbau: launchd-Auftrag `de.nyko.limit-zurueck` nimmt am 27.11. um 06:00 `max` heraus und stellt `model` auf `opus`. Dafür ist `~/.claude/limit-zurueck/zurueck.py` wiederverwendbar gemacht (`--frist` und je ein Schalter für das, was zurückgenommen wird). Neuer Befehl `/limit-ausreizen` für den ganzen Ablauf (dritter Lauf nach 27.10. und 19.11.).
+
+### Messung
+
+- Wegwerf-Sitzung `/effort status`: vorher `xhigh`, nachher `max`.
+- Rückbau an Kopien der echten `settings.json`: vor der Frist keine Änderung; zur Frist `max` entfernt und `model` auf `opus`; nur Effort zurückgenommen ist byte-gleich mit der Sicherung; von Hand geänderte Werte bleiben stehen; nach sieben Tagen keine Änderung. Erster Lauf unter launchd: „noch nicht faellig“, Exit 0.
+- 27.11., 01:03: Nyko stellt per `/model` Opus 5.5 ein, das schreibt `model: "opus"` in `settings.json` (vorher `fable`). Rückbau an einer Kopie dieses Stands: 05:57 „noch nicht faellig“, 06:00 „zurueckgesetzt: CLAUDE_CODE_EFFORT_LEVEL entfernt“; gegen die Sicherung von 17:35 weicht danach nur `model` ab. Das Protokoll von 06:00 nennt also kein „model auf opus“. Nach dem Reset bleibt es bei Opus, ohne Gegenwort ohnehin die Vorgabe.
+
+### Urteil
+
+- Technisch hat alles gewirkt, das Ziel nicht. `pruefen.py` um 06:07: launchd startete den Rückbau um 06:00:05 und entfernte den Auftrag um 06:00:07, die plist ist weg. `settings.json` (06:00) weicht vom Stand davor (`settings.json.bak-vor-zurueck`) nur durch das fehlende `CLAUDE_CODE_EFFORT_LEVEL` ab. Neue Sitzung: `claude-opus-5-5` mit `high`.
+- Fokus-Repo SAIN: ebenfalls `claude-opus-5-5` mit `high`, nicht Fable mit `xhigh` wie vorhergesagt. Seine `settings.local.json` steht seit 01:04 bewusst auf Opus, Nyko will dort auch nach 06:00 Opus (Daily Note 27.11.).
+- Ausgereizt wurde die Woche nicht: 54 % um 17:40, 79 % beim letzten Eintrag um 03:46, 21 Punkte blieben liegen. Fable hat ein eigenes Limit; es griff um 00:30 bei 69 % Woche („resets 6am“), danach lief alles auf Opus. Mit Fable als Lead überall endet das Ausreizen am Fable-Limit, nicht am Wochenlimit ([[subagents-immer-sonnet]]). In `/limit-ausreizen` Schritt 4 nachgetragen.
+- Das Protokoll `~/Library/Logs/limit-zurueck.log` fehlt. Vorssaint räumt täglich um 06:00 automatisch auf, heute von 06:00:00 bis 06:00:06, also genau während des Rückbaus. Dabei verschwanden alle nicht leeren Logs in `~/Library/Logs`, auch die von Backup, Repo-Sicherung, Projektradar und [[Salvyra - PMO HUB|Salvyra]]. Den Rückbau belegen deshalb `settings.json.bak-vor-zurueck` und das Systemprotokoll (Fehlerlog dieses Ordners, 27.11.).
+- Effort alter Tabs nach `/clear`: weiter nicht gemessen, kein vor der Frist gestarteter Tab bekam danach `/clear`. Dieser Tab trägt `CLAUDE_CODE_EFFORT_LEVEL=max` noch in seiner Prozessumgebung (06:14). Die alten Tabs (claude 3, sain 1, glasscockpit) neu starten statt `/clear`.
 
 ## 2026-11-16 Spec-Gegenprüfung auf Fable außerhalb des Fokus, erster Lauf
 
@@ -194,6 +216,8 @@ Die Sollkurve hat das Limit gehalten, aber zur falschen Zeit gebremst: früh in 
 | 2026-11-05 | Website Live-Bühne: Bestandsaufnahme (drei Karten), Umsetzungsplan, Plan-Review mit Linsen und agy, Nachbessern | Plan | wf_b923fc3c-6f3 | nicht gemessen (totalTokens 2,62 Mio. sind keine Output-Tokens; 10 Agenten, Opus wegen Sub-Agent-Schub, 104 min, 0 Ausfälle) | Satz vom Start: Karten zu Laufzeit, Bestand und Tests parallel, damit der Plan auf gezählten Zahlen steht, dann unabhängiges Review gegen die Spec. Über solo hinaus mit Fundstelle: 37 Befunde (22 wichtig), umgesetzt u. a. Anti-Ziele im Live-Weg als Tests (`pruefe_schilder_live`, `test_live_hud_text_liegt_frei`, `test_live_leerflaeche_hoechstens_ein_viertel`, Plan Task 8), Fenster beim Kontextverlust ohne Layoutwechsel (Task 10), Haken `__live.wirkung` für Material, Anisotropie und k; die Karte fand, dass die Kamerawerte nur in `tools/render/film.json` stehen (`_config.yml:30`), daraus Task 2 mit Abgleichtest. | lohnt |
 | 2026-11-05 | Website Live-Bühne: Vorabprüfung des Plans vor Task 1 (Tabelle Paare und Tasks) | Planumsetzung | wf_6998c9a7-a56 | nicht gemessen (totalTokens 0,35 Mio.; 1 task-reviewer auf Opus, 24 min) | Satz vom Start: Widersprüche zwischen Tasks finden, bevor ein Umsetzer daran hängt. Geliefert: 61 Zeilen, 3 echte Konflikte (Grenztest in der Suite gegen Ruling R1, Ausblenden bei `null` in Task 8/10, Reihenfolge beim Verstecken in Task 12), daraus Rulings R4 bis R6. Ein einzelner Agent zählt als solo; die Workflow-Hülle brachte nichts dazu. | kein Workflow-Mehrwert; die Prüfung selbst lohnte |
 | 2026-11-06 | Website Live-Bühne: Umsetzung Tasks 1 bis 10 in fünf Läufen sdd-aufgabe (Umsetzer, task-reviewer, agy-Linse, Fix-Runden), danach Tasks 11 bis 15 per Einzel-Dispatch (Gelb) | Planumsetzung | wf_f350b768-9bb, wf_38711100-5ce, wf_a48ad29c-2d9, wf_c4ed2387-388, wf_a8a2806d-9b2 | nicht gemessen (totalTokens zusammen 5,62 Mio. sind keine Output-Tokens; 40 Agenten, Opus/xhigh wegen Sub-Agent-Schub bis 08:00; Wochenstand 90 % → Reset → 15 % um 13:30) | Satz vom Start: je Task Umsetzer, Review und agy in fester Schleife bis zum Halt; das ist solo laut Zählweise. Über solo hinaus: nichts, was die Zählweise wertet. Drei Halte zur Entscheidung (Task 2, 5, 8 → R8, R9/R10, R13) hätte solo genauso gebracht. Kosten: Lauf 1 brauchte 5,1 h für 2 Tasks, weil `pruefe_seite.sh` im geteilten WebKit hängt (danach R7); der Einzel-Dispatch ab Task 11 kostete je Task rund 1 Wochenpunkt bei gleichem Ablauf. | kein Workflow-Mehrwert; Einzel-Dispatch reicht für Planumsetzung |
+| 2026-12-01 | [[GTA 6 Erklärkanal - PMO HUB]] Walkthrough Etappe 1, Task 8 bis 12 je als Lauf von `sdd-aufgabe` (Umsetzer Opus oder Sonnet, Review Fable oder Opus, agy bis Task 9) | Planumsetzung | wf_e0c903a7-90c, wf_188e58c1-79f, wf_35b892b6-f57, wf_b3aeb432-e04, wf_0c1b0eb5-56c, wf_949223b2-29a | nicht gemessen (subagent_tokens rund 3,5 Mio. sind keine Output-Tokens; 19 Agenten; Wochenstand 82 → 90 % samt Gegenprüfung des Plans, drei direkten Umsetzern, einem direkten Review und Task 13 beim Lead) | Satz vom Start: dieselbe Kette aus Umsetzer, Review und agy wie solo, nur ohne Lead-Kontext und ohne Aufsicht über Nacht. Über solo hinaus nichts am Output. Der Halt bei needs-ruling kam verlässlich (Task 9: Band der Schwelle, Bögen ohne Höhengrenze). Grenze: Nach BLOCKED des Umsetzers (Task 12) kennt das Skript nur „fortsetzen“ ohne Erstreview, Fortsetzung und Review liefen deshalb direkt. agy fiel ab Task 10 aus (Modellkennung ungültig). | kein Mehrwert über solo; trägt als Nachtlauf |
+| 2026-12-05 | [[GTA 6 Erklärkanal - PMO HUB]] Walkthrough Etappe 2a, Task 6 bis 11 je als Lauf von `sdd-aufgabe` (Umsetzer Opus oder Sonnet, Review Fable, agy nur bis Task 8, danach aus wegen Gemini-Wochenrest) | Planumsetzung | wf_58656f6f-d8b (T6), wf_8f576665-71b (T7, mit dem Lead-Prozess abgebrochen), wf_965b6e1c-791 (T7), wf_607a01b5-434 (T8), wf_65021d21-ce3 (T8 Fix), wf_6f084b53-44e (T9), wf_dce04427-bf7 (T10), wf_1862dab4-a1a (T10 Fix), wf_f7287f69-91b (T11a), wf_8a46c486-b64 (T11), wf_5200ef8c-46a (T11 Fix) | nicht gemessen (subagent_tokens sind keine Output-Tokens; die letzten drei Läufe 0,92 + 0,52 + 0,44 Mio.; Wochenstand über 11a und 11 von 21 auf 24 %) | Satz vom Start: dieselbe Kette aus Umsetzer und Review wie solo, nur als feste Schleife ohne Zutun des Leads. Über solo hinaus nichts: Alle Befunde, die den Output änderten (zuletzt I1 Messablauf viermal und I2 doppelte Randbild-Regel in Task 11, behoben in 6ce9376), kamen vom einzelnen Fable-Reviewer, der zu solo zählt. Kosten der Hülle: rund 50k Lead-Kontext je Lauf, höchstens zwei Läufe je Sitzung, drei Übergaben am 04.12.; ein Lauf starb mit dem Lead-Prozess und fiel eine Stunde lang nicht auf. | kein Mehrwert über solo; der Ablauf trägt, kostet aber Lead-Kontext |
 
 ## 2026-10-22 ~/[[AGENTS]].md entfernt, Opus-Effort wieder high
 
@@ -706,3 +730,18 @@ Fall, fuer den ein Kill-Switch da ist.
 - Skool-Kurs (Name, Anbieter, Module) noch eintragen, siehe [[Lernplan]].
 - Skills und Agent-Definitionen ausduennen wurde bewusst NICHT gemacht, steht noch aus.
 - Vault-CLAUDE.md hat noch Template-Platzhalter, die bereinigt werden muessten.
+
+## 2026-12-04 – Hook pkill-sperre: Prozesse nicht mehr nach Muster beenden
+
+### Änderung
+
+- `~/.claude/settings.json`: neuer PreToolUse-Hook auf `Bash` (`python3 ~/.claude/hooks/pkill-sperre.py`). Er sperrt pkill, killall, `kill $(pgrep …)` und `| xargs kill` und nennt als Ausweg `kill <PID>` mit geprüften PIDs. Gilt auch für Sub-Agents und Workflows.
+- Anlass: Ein sain-Sub-Agent beendete am 04.12. um 11:02 mit `pkill -f 'cat' -P $$` sechs Sitzungen (Fehlerlog `03 Bereiche/Claude Code/Fehlerlog.md`). Die Memory-Regel allein hatte das nicht verhindert.
+
+### Erwartung
+
+- Kein Massenabbruch mehr durch Muster-Kill. Gesperrte Versuche stehen in `~/.claude/hooks/pkill-sperre.log`, der Agent weicht auf `kill <PID>` aus.
+
+### Messung
+
+- Nach zwei Wochen (18.12.): `pkill-sperre.log` lesen. Gibt es Fehlalarme (harmloser Befehl gesperrt), Muster nachschärfen; gibt es weitere Sitzungsenden mit `reason: other` im Pulk (`~/.claude/cockpit/clear-log.jsonl`), Ursache suchen.
