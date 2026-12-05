@@ -209,16 +209,33 @@ def platzhalter(vault):
 def brctl_laden(pfad):
     """Stoesst das Laden einer Datei aus iCloud an (kehrt vor dem Ende des Ladens zurueck). Exit 1, etwa
     bei Dateien in Google Drive oder Dropbox ("outside of any CloudDocs app library"), wirft
-    CalledProcessError, eine haengende Anfrage TimeoutExpired."""
-    subprocess.run([BRCTL, "download", pfad], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                   timeout=BRCTL_FRIST, check=True)
+    CalledProcessError, eine haengende Anfrage TimeoutExpired. stderr wird aufgefangen (Text) und steht
+    an der CalledProcessError, damit platzhalter_laden diese Ablehnung erkennt."""
+    subprocess.run([BRCTL, "download", pfad], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                   text=True, errors="replace", timeout=BRCTL_FRIST, check=True)
+
+
+AUSSERHALB_ICLOUD = "outside of any CloudDocs app library"
+
+
+def _ausserhalb_icloud(ex):
+    """Ob eine brctl-Ablehnung "Pfad liegt ausserhalb jeder iCloud-Bibliothek" meldet (stderr als str, bytes
+    oder None)."""
+    if not isinstance(ex, subprocess.CalledProcessError):   # ein Timeout beweist nichts ueber den Pfad
+        return False
+    err = ex.stderr
+    if isinstance(err, bytes):
+        err = err.decode("utf-8", errors="replace")
+    return isinstance(err, str) and AUSSERHALB_ICLOUD in err
 
 
 def platzhalter_laden(vault, frist, laden=None, uhr=time.monotonic, schlafen=time.sleep):
     """Laedt vor einem Lauf ueber den ganzen Vault alle Platzhalter: je Datei `brctl download`, dann
     warten, bis keiner der angestossenen mehr uebrig ist, alles zusammen hoechstens frist Sekunden
     (0 = gar nicht; ein laufender brctl-Aufruf kann sie um BRCTL_FRIST ueberziehen). Dateien, die brctl
-    ablehnt oder bei denen es haengt, werden nicht abgewartet. Fehlt brctl, bricht es sofort ab.
+    ablehnt oder bei denen es haengt, werden nicht abgewartet. Fehlt brctl, bricht es sofort ab. Meldet
+    brctl bei einer Datei "ausserhalb jeder CloudDocs-Bibliothek" (Vault nicht in iCloud), stoesst es keine
+    weitere an (die schon angestossenen werden abgewartet).
     Meldet auf stderr, gibt (Platzhalter gefunden, danach noch offen)."""
     if not frist:
         return 0, 0
@@ -230,7 +247,7 @@ def platzhalter_laden(vault, frist, laden=None, uhr=time.monotonic, schlafen=tim
     ende = start + frist
     print("iCloud: %d Platzhalter im Vault, lade sie vorab (hoechstens %g s) ..." % (len(pfade), frist),
           file=sys.stderr)
-    angestossen, abgelehnt = [], 0
+    angestossen, abgelehnt, ausserhalb = [], 0, False
     for p in pfade:
         if uhr() >= ende:
             break
@@ -240,11 +257,18 @@ def platzhalter_laden(vault, frist, laden=None, uhr=time.monotonic, schlafen=tim
             print("iCloud: brctl nicht aufrufbar (%s); %d Platzhalter nicht geladen, das Lesen kann haengen."
                   % (ex, len(pfade)), file=sys.stderr)
             return len(pfade), len(pfade)
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, subprocess.SubprocessError) as ex:
             abgelehnt += 1
+            if _ausserhalb_icloud(ex):
+                ausserhalb = True
+                break
         else:
             angestossen.append(p)
-    if abgelehnt:
+    if ausserhalb:
+        print("iCloud: Vault liegt nicht (ganz) in iCloud (brctl: ausserhalb jeder CloudDocs-Bibliothek, etwa "
+              "Google Drive oder Dropbox); Vorabladen abgebrochen, %d Platzhalter nicht angestossen."
+              % (len(pfade) - len(angestossen)), file=sys.stderr)
+    elif abgelehnt:
         print("iCloud: %d Datei(en) lehnte brctl ab oder hing (nicht in iCloud, etwa Google Drive oder "
               "Dropbox?); sie werden nicht abgewartet." % abgelehnt, file=sys.stderr)
     warten = angestossen
@@ -255,7 +279,10 @@ def platzhalter_laden(vault, frist, laden=None, uhr=time.monotonic, schlafen=tim
             break
         schlafen(min(PLATZHALTER_PAUSE, rest))
     offen = [p for p in pfade if ist_platzhalter(p)]
-    if offen:
+    if offen and ausserhalb:
+        print("iCloud: %d von %d Platzhaltern nicht geladen, das Lesen kann haengen."
+              % (len(offen), len(pfade)), file=sys.stderr)
+    elif offen:
         print("iCloud: %d von %d Platzhaltern nicht geladen (Frist %g s), das Lesen kann haengen."
               % (len(offen), len(pfade), frist), file=sys.stderr)
     else:

@@ -8,7 +8,7 @@ description: >
   and suggests fixes.
   Use when the user says "lint", "vault check", "check the vault", "health check",
   "orphans", "project-compliance", "project-check", "graph check", "unlinked mentions".
-version: 1.9.0
+version: 1.10.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -72,7 +72,7 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --json <scratchpad>/lint.
 - Phase 2 stays manual. For each orphan the script lists, under `mentions`, the places that name it as text or path without linking it.
 - Knowledge graph (since 1.6.0): `graph` holds the entity register and findings `L1` to `L5` (phase 4b). Rules come from the spec `03 Bereiche/Claude Code/2026-11-15 Spec Knowledge Graph.md`; every check has a faulty and a clean test vault under `scripts/testdaten/L<n>/`.
 - L1 counts like `/verknuepfen` (since 1.9.0): if the `verknuepfen` skill sits next to lint (`~/.claude/skills/verknuepfen/`), `L1` lists exactly the places `verknuepfen.py link --alle` would link, using its rule and block list instead of a second copy. `L1_gesamt` keeps the old count of every mention, `L1_regel` names the rule in use (`verknuepfen` or `erwaehnungen`). Without the skill, `L1` is the old count and the summary calls it "Erwähnungen gesamt" (all mentions).
-- iCloud placeholders (since 1.9.0): for a vault in iCloud the script first fetches every note whose content lives only in the cloud (macOS flag `dataless`): `brctl download` per file, then it waits until none is left, at most `icloud_frist` seconds, and reports on stderr. Files `brctl` rejects (Google Drive and Dropbox set the same flag) or hangs on are not waited for; if `brctl` is missing, preloading stops at once. Without this, reading hangs on each such file (skills error log, 2026-12-05).
+- iCloud placeholders (since 1.9.0): for a vault in iCloud the script first fetches every note whose content lives only in the cloud (macOS flag `dataless`): `brctl download` per file, then it waits until none is left, at most `icloud_frist` seconds, and reports on stderr. Files `brctl` rejects (Google Drive and Dropbox set the same flag) or hangs on are not waited for; if `brctl` is missing, preloading stops at once. If `brctl` answers "outside of any CloudDocs app library" for a file (exit 1, English even under a German locale; measured 2026-12-05 on a Google Drive file), the vault is not in iCloud: no further file is started, those already started are waited for. Without this, reading hangs on each such file (skills error log, 2026-12-05).
 - Run it again after fixes; numbers "after fixes" come from the second run.
 - Tests: `python3 -I -m unittest discover -s ~/.claude/skills/lint/scripts`
 

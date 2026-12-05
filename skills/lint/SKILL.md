@@ -9,7 +9,7 @@ description: >
   Verwenden wenn der Nutzer "lint", "vault check", "pruefe das vault", "gesundheitscheck",
   "verwaiste notizen", "orphans", "projekt-compliance", "projekt-check", "graph-check",
   "unverlinkte erwaehnungen", "entitaeten pruefen" sagt.
-version: 1.9.0
+version: 1.10.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -101,6 +101,9 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --json <scratchpad>/lint.
   `brctl download`, dann warten, bis keine mehr uebrig ist, hoechstens `icloud_frist`
   Sekunden. Dateien, die `brctl` ablehnt (Google Drive und Dropbox setzen dasselbe Flag) oder
   bei denen es haengt, werden nicht abgewartet; fehlt `brctl`, bricht das Vorabladen sofort ab.
+  Meldet `brctl` bei einer Datei „outside of any CloudDocs app library“ (Exit 1, bleibt auch bei
+  deutscher Locale englisch; gemessen 05.12.2026 an einer Google-Drive-Datei), liegt der Vault nicht
+  in iCloud: keine weitere Datei wird angestossen, schon angestossene werden abgewartet.
   Meldung auf stderr. Ohne das haengt das Lesen je Datei (Fehlerlog Skills, 05.12.2026).
 - **Nach Korrekturen erneut laufen lassen.** Zahlen „nach Korrekturen“ kommen aus dem
   zweiten Lauf, nicht aus dem Kopf.

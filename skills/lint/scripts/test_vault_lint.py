@@ -858,6 +858,65 @@ class Platzhalter(unittest.TestCase):
                 self.assertIn("1 Datei(en) lehnte brctl ab oder hing", err)
                 self.assertIn("1 von 2 Platzhaltern nicht geladen", err)
 
+    AUSSEN = ('brctl: Unable to start downloads: Error Domain=BRCloudDocsErrorDomain Code=6 "Path is outside '
+              'of any CloudDocs app library, will never sync" UserInfo={}')
+
+    def aussen(self, text=None):
+        return subprocess.CalledProcessError(1, "brctl", stderr=self.AUSSEN if text is None else text)
+
+    def test_ausserhalb_icloud_bricht_nach_erster_ablehnung_ab(self):
+        pfade = [self.A, self.B, "/v/c.md"]
+        r, geladen, zeit, err = self.laden(pfade, bereit_ab=None, fehler={self.A: self.aussen()})
+        self.assertEqual(r, (3, 3))
+        self.assertEqual(geladen, [])          # B und C nie angestossen
+        self.assertEqual(zeit, 0.0)            # keine Wartepause
+        self.assertIn("Vault liegt nicht (ganz) in iCloud", err)
+        self.assertIn("3 Platzhalter nicht angestossen", err)
+        self.assertNotIn("lehnte brctl ab", err)
+        self.assertNotIn("(Frist", err)        # Schlusszeile ohne Fristangabe: die Frist war nicht der Grund
+        self.assertIn("3 von 3 Platzhaltern nicht geladen, das Lesen kann haengen.", err)
+
+    def test_ausserhalb_icloud_zaehlt_nicht_angestossene(self):
+        pfade = [self.A, self.B, "/v/c.md"]
+        r, geladen, zeit, err = self.laden(pfade, bereit_ab={self.A: 2.0, self.B: None, "/v/c.md": None},
+                                           fehler={self.B: self.aussen()})
+        self.assertEqual(geladen, [self.A])    # C nie angestossen
+        self.assertEqual(zeit, 2.0)            # A wird abgewartet
+        self.assertEqual(r, (3, 2))
+        self.assertIn("2 Platzhalter nicht angestossen", err)
+
+    def test_andere_ablehnung_laeuft_weiter(self):
+        for ex in (self.aussen("brctl: irgendein anderer Fehler"), self.aussen(""),
+                   subprocess.CalledProcessError(1, "brctl", stderr=None)):
+            with self.subTest(stderr=ex.stderr):
+                r, geladen, _zeit, err = self.laden([self.A, self.B], bereit_ab=None, fehler={self.A: ex})
+                self.assertEqual(geladen, [self.B])
+                self.assertNotIn("nicht (ganz) in iCloud", err)
+
+    def test_timeout_mit_derselben_meldung_zaehlt_nicht_als_ausserhalb(self):
+        ex = subprocess.TimeoutExpired("brctl", 30, stderr=self.AUSSEN.encode())
+        r, geladen, _z, err = self.laden([self.A, self.B], bereit_ab=None, fehler={self.A: ex})
+        self.assertEqual(geladen, [self.B])    # weiter angestossen
+        self.assertNotIn("nicht (ganz) in iCloud", err)
+
+    def test_brctl_ungueltiges_utf8_im_stderr(self):
+        d = tempfile.mkdtemp(prefix="vault-lint-brctl-")
+        self.addCleanup(shutil.rmtree, d)
+        skript = os.path.join(d, "brctl")
+        with open(skript, "w") as fh:
+            fh.write("#!/bin/sh\nprintf '\\377 %s' '" + self.AUSSEN.replace("'", "") + "' >&2\nexit 1\n")
+        os.chmod(skript, 0o755)
+        with mock.patch.object(vl, "BRCTL", skript):
+            with self.assertRaises(subprocess.CalledProcessError) as cm:
+                vl.brctl_laden("/v/a.md")
+        self.assertTrue(vl._ausserhalb_icloud(cm.exception))
+
+    def test_stderr_als_bytes_wird_erkannt(self):
+        ex = subprocess.CalledProcessError(1, "brctl", stderr=self.AUSSEN.encode())
+        r, geladen, _z, err = self.laden([self.A, self.B], bereit_ab=None, fehler={self.A: ex})
+        self.assertEqual(geladen, [])
+        self.assertIn("nicht (ganz) in iCloud", err)
+
     def test_frist_null_schaltet_ab(self):
         with mock.patch.object(vl, "platzhalter", side_effect=AssertionError("nicht suchen")):
             self.assertEqual(vl.platzhalter_laden("/v", 0), (0, 0))
@@ -878,6 +937,10 @@ class Platzhalter(unittest.TestCase):
         self.assertEqual(args[0], ["/usr/bin/brctl", "download", "/v/a b.md"])
         self.assertEqual(kw.get("timeout"), 30)
         self.assertIs(kw.get("check"), True)   # Exit 1 (Pfad nicht in iCloud) wird zur Ausnahme
+        self.assertIs(kw.get("stdout"), vl.subprocess.DEVNULL)
+        self.assertIs(kw.get("stderr"), vl.subprocess.PIPE)   # fuer die Erkennung "ausserhalb iCloud"
+        self.assertIs(kw.get("text"), True)
+        self.assertEqual(kw.get("errors"), "replace")   # unabhaengig von der Locale abgesichert
 
 
 class IcloudFrist(unittest.TestCase):
