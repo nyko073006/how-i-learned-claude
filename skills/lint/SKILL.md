@@ -9,7 +9,7 @@ description: >
   Verwenden wenn der Nutzer "lint", "vault check", "pruefe das vault", "gesundheitscheck",
   "verwaiste notizen", "orphans", "projekt-compliance", "projekt-check", "graph-check",
   "unverlinkte erwaehnungen", "entitaeten pruefen" sagt.
-version: 1.7.5
+version: 1.8.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -205,6 +205,9 @@ Erlaubte Files im Projekt-Wurzelordner:
 - `Projekt-Governance.md` (Pflicht)
 - `Financials.md` (opt-in)
 - `Fehlerlog.md` (erlaubt, aber keine Pflichtdatei: fehlt sie, gibt es keine Warnung)
+- Ausnahme je Projekt: Dateien, die der Hub im Frontmatter unter `lint_wurzel_erlaubt` nennt
+  (Liste von Dateinamen, z. B. `- Daueraufträge.md`). Gedacht für Dateien, die ein Programm fest
+  aus der Projektwurzel einliest; gilt nur für das Projekt dieses Hubs.
 
 Files im Wurzel die diesem Muster nicht entsprechen → Warnung.
 Spezialfall: `README.md` im Projektwurzel ist explizit verboten — Hinweis "PMO HUB ist die Landing Page".

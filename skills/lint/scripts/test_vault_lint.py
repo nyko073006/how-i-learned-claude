@@ -226,6 +226,23 @@ class Projekte(VaultTest):
         self.assertEqual(p["whitelist_violations"], ["README.md", "notizen.md"])
         self.assertTrue(p["readme"])
 
+    def test_hub_erlaubt_wurzeldatei_nur_fuer_sein_projekt(self):
+        files = projekt("Alpha", hub_fm="status: aktiv\nlint_wurzel_erlaubt:\n  - Daueraufträge.md\n")
+        files["02 Projekte/Alpha/Daueraufträge.md"] = FM
+        files["02 Projekte/Alpha/notizen.md"] = FM
+        files.update(projekt("Beta"))
+        files["02 Projekte/Beta/Daueraufträge.md"] = FM
+        r = self.bau(files)
+        self.assertEqual(r["projects"]["02 Projekte/Alpha"]["whitelist_violations"], ["notizen.md"])
+        self.assertEqual(r["projects"]["02 Projekte/Beta"]["whitelist_violations"], ["Daueraufträge.md"])
+
+    def test_hub_ausnahme_in_nfd_form_greift(self):
+        nfd = "Daueraufträge.md"
+        files = projekt("Alpha", hub_fm=f"status: aktiv\nlint_wurzel_erlaubt: [{nfd}]\n")
+        files["02 Projekte/Alpha/Daueraufträge.md"] = FM
+        r = self.bau(files)
+        self.assertEqual(r["projects"]["02 Projekte/Alpha"]["whitelist_violations"], [])
+
     def test_container_prueft_nur_die_unterprojekte(self):
         files = projekt("Sub1", ordner="02 Projekte/_Kunde")
         files["02 Projekte/_Kunde/Sub2/Sub2 - PMO HUB.md"] = FM

@@ -98,7 +98,7 @@ Themen-Matching zwischen Notizen. Pro Vorschlag wird einzeln gefragt — kein Bu
 
 Iteration ueber `02 Projekte/*/` gegen die Governance aus `00 Kontext/Projekt-Struktur.md`:
 
-- Whitelist Projektwurzel (nur PMO HUB, Governance, Financials, Fehlerlog; `Fehlerlog.md` ist erlaubt, aber keine Pflichtdatei)
+- Whitelist Projektwurzel (nur PMO HUB, Governance, Financials, Fehlerlog; `Fehlerlog.md` ist erlaubt, aber keine Pflichtdatei). Ausnahme je Projekt: Dateien, die der Hub im Frontmatter unter `lint_wurzel_erlaubt` nennt, etwa eine Datei, die ein Programm fest aus der Projektwurzel einliest
 - `README.md` im Projektwurzel verboten
 - Pflicht-Dateien existieren (`* - PMO HUB.md`, `Projekt-Governance.md`)
 - Naming-Konvention `* - PMO HUB.md`
@@ -205,6 +205,7 @@ lint/
 
 | Version | Datum | Aenderungen |
 |---------|-------|-------------|
+| 1.8.0 | 2026-12-05 | Ausnahme je Projekt: Hub-Frontmatter `lint_wurzel_erlaubt` erlaubt einzelne Wurzeldateien (Unicode-Form egal), mit Tests |
 | 1.6.0 | 2026-11-16 | Knowledge Graph: Entitaeten-Register und Pruefungen L1 bis L5 (Schritt 4b, `--teil graph`) mit Testvaults und Mutationstests |
 | 1.5.0 | 2026-10-15 | Pruefskript `scripts/vault_lint.py` mit Tests; Links aus Index und Reports zaehlen nicht; Ausnahmen `memory/`, `06 Archiv/`, `AGENTS.md`, `Index.md` festgeschrieben; Hinweise zu Wurzel und Bereichen (3e) |
 | 1.4.3 | 2026-10-15 | `Fehlerlog.md` in die Projektstruktur aufgenommen |

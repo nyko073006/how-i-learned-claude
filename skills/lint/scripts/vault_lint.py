@@ -712,7 +712,10 @@ def analyse(vault, today):
         if not hubs:
             naming = [{"file": f, "suggest": name + HUB_SUFFIX} for f in rootfiles
                       if f.endswith(" - Hub.md") or f == name + ".md"]
-        skip = set(hubs) | PROJECT_ALLOWED | {n["file"] for n in naming}
+        # Ausnahme je Projekt: Der Hub nennt Wurzeldateien, die ein Programm fest einliest.
+        allowed_here = {nfc(v) for h in hubs
+                        for v in (fm_list(frontmatter(texts.get(pd + "/" + h, "")), "lint_wurzel_erlaubt") or [])}
+        skip = set(hubs) | PROJECT_ALLOWED | allowed_here | {n["file"] for n in naming}
         missing = ([] if hubs else ["PMO HUB"]) + \
                   ([] if "Projekt-Governance.md" in rootfiles else ["Projekt-Governance.md"])
         md_assets = []
