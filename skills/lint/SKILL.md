@@ -9,7 +9,7 @@ description: >
   Verwenden wenn der Nutzer "lint", "vault check", "pruefe das vault", "gesundheitscheck",
   "verwaiste notizen", "orphans", "projekt-compliance", "projekt-check", "graph-check",
   "unverlinkte erwaehnungen", "entitaeten pruefen" sagt.
-version: 1.8.0
+version: 1.9.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -46,6 +46,8 @@ pruefst du das gesamte Vault systematisch.
 - **Dienstordner (optional):** Einstellung `dienst_ordner` in `~/.config/claude-skills/einstellungen.json`,
   ein Vault-relativer Ordner fuer dienstliche Notizen (z. B. `"02 Projekte/Dienst"`). Fehlt er oder ist
   er leer, laufen alle Pruefungen auf dienstliche Notizen nicht (L1-Ausnahme und L5 entfallen).
+- **iCloud-Frist (optional):** Einstellung `icloud_frist` (Sekunden, Vorgabe 600, hoechstens
+  86400, `0` schaltet das Vorabladen ab). So lange wartet das Pruefskript hoechstens auf iCloud-Platzhalter.
 
 ## Aufruf
 
@@ -88,6 +90,18 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --json <scratchpad>/lint.
   `L1` bis `L5` (Schritt 4b). Regeln aus der Spec
   `03 Bereiche/Claude Code/2026-11-15 Spec Knowledge Graph.md`; jede Pruefung hat einen
   Fehler- und einen sauberen Testvault unter `scripts/testdaten/L<n>/`.
+- **L1 zaehlt wie `/verknuepfen` (seit 1.9.0):** Liegt der Skill `verknuepfen` neben dem
+  Lint (`~/.claude/skills/verknuepfen/`), stehen unter `L1` genau die Stellen, die
+  `verknuepfen.py link --alle` setzen wuerde (Regel und Sperrliste von dort, nicht doppelt
+  gebaut). `L1_gesamt` ist die alte Zaehlung jeder Erwaehnung, `L1_regel` sagt, welche gilt
+  (`verknuepfen` oder `erwaehnungen`). Fehlt der Skill, ist `L1` die alte Zaehlung und die
+  Zusammenfassung heisst „Erwähnungen gesamt“.
+- **iCloud-Platzhalter (seit 1.9.0):** Liegt der Vault in iCloud, laedt das Skript vor dem
+  Lesen alle Notizen, deren Inhalt nur in der Cloud liegt (macOS, Flag `dataless`): je Datei
+  `brctl download`, dann warten, bis keine mehr uebrig ist, hoechstens `icloud_frist`
+  Sekunden. Dateien, die `brctl` ablehnt (Google Drive und Dropbox setzen dasselbe Flag) oder
+  bei denen es haengt, werden nicht abgewartet; fehlt `brctl`, bricht das Vorabladen sofort ab.
+  Meldung auf stderr. Ohne das haengt das Lesen je Datei (Fehlerlog Skills, 05.12.2026).
 - **Nach Korrekturen erneut laufen lassen.** Zahlen „nach Korrekturen“ kommen aus dem
   zweiten Lauf, nicht aus dem Kopf.
 - **Tests:** `python3 -I -m unittest discover -s ~/.claude/skills/lint/scripts`
@@ -273,7 +287,7 @@ Projektname ohne ` - PMO HUB`.
 
 | Nr | Pruefung | Fund |
 |---|---|---|
-| L1 | Unverlinkte Erwaehnungen | Notiz nennt eine Entitaet (Gross/Klein egal, ganzes Wort, Bindestrich gehoert zum Wort), verlinkt sie aber nirgends. Ein Fund je Notiz und Entitaet, erste Stelle. Personen in Notizen aus dem Dienstordner (Einstellung `dienst_ordner`) zaehlen nicht. Nicht in Code, Links, URLs, Frontmatter, `memory/`, `06 Archiv/`, `Briefings/`, generierten Dateien |
+| L1 | Unverlinkte Erwaehnungen | Notiz nennt eine Entitaet (Gross/Klein egal, ganzes Wort, Bindestrich gehoert zum Wort), verlinkt sie aber nirgends. Ein Fund je Notiz und Entitaet, erste Stelle. Personen in Notizen aus dem Dienstordner (Einstellung `dienst_ordner`) zaehlen nicht. Nicht in Code, Links, URLs, Frontmatter, `memory/`, `06 Archiv/`, `Briefings/`, generierten Dateien. Mit `/verknuepfen` daneben zaehlt nur, was dessen `link` setzen wuerde: zusaetzlich ohne Ueberschriften, Zitate, Callouts, eingerueckten Code, Hashtags, Pfade, Domains, Kommentare, Referenzlinks, Fussnoten, `00 Kontext/Claude.MD/`, Wurzel-Systemdateien, gesperrte Entitaeten und Alias-Links in Tabellenzeilen; die alte Zaehlung steht als „Erwähnungen gesamt“ dabei |
 | L2 | Entitaeten ohne eingehenden Link | auch wenn die Waisen-Ausnahmen greifen |
 | L3 | Fehlende Rueckverweise | Entitaet A verlinkt B im Text, B verlinkt A weder im Text noch im Frontmatter |
 | L4 | Widersprueche | Feld passt nicht zum Typ (`kunde_von` nur person/firma nach projekt, `nutzt` nur projekt nach werkzeug, `entschieden_in` auf eine Notiz, die keine Entitaet ist), Ziel fehlt, Wert ohne `[[…]]`, gleicher Name bei zwei Entitaeten |
@@ -282,9 +296,12 @@ Projektname ohne ` - PMO HUB`.
 **Umgang mit Funden:**
 - L4 und L5 zuerst, einzeln mit dem Nutzer klaeren. L5 heisst: Person aus dem Dienst hat im
   Graph nichts verloren, Entitaet oder Link entfernen (nur nach Rueckfrage).
-- L1 ist lang, solange der Bestand nicht verknuepft ist. Im Report je Entitaet die Anzahl und
-  die erste Stelle, nicht jeden Fund. Links setzen nicht von Hand im Lint, das macht der
-  Skill `/verknuepfen` (Etappe 3 der Spec), sobald es ihn gibt.
+- L1 zeigt (mit `/verknuepfen` daneben) nur, was `/verknuepfen` beheben wuerde. Im Report je
+  Entitaet die Anzahl und die erste Stelle, nicht jeden Fund, dazu die Zahl „Erwähnungen
+  gesamt“. Links setzen nicht von Hand im Lint, sondern `/verknuepfen` anbieten; danach ist
+  L1 im zweiten Lauf in der Regel 0. Steckt die erste Erwaehnung eines kuerzeren Namens in einem laengeren
+  (etwa „Claude“ in „Claude Code“), kommt die kuerzere Entitaet erst mit dem naechsten `/verknuepfen`-Lauf. Der Rest in „Erwähnungen gesamt“ liegt an geschuetzten Stellen
+  oder ist gesperrt und bleibt absichtlich unverlinkt.
 - L2 und L3: Link oder Beziehung vorschlagen, einzeln bestaetigen lassen.
 
 ### Schritt 5: Report erstellen und Log aktualisieren
@@ -342,7 +359,7 @@ Projekt-Compliance: K Verstoesse in J Projekten
 N Entitaeten (person a, firma b, projekt c, werkzeug d)
 
 - **L4 Widersprueche / L5 Grenze Dienstliches:** jeder Fund einzeln
-- **L1 Unverlinkte Erwaehnungen:** n in m Notizen; je Entitaet Anzahl und erste Stelle
+- **L1 Unverlinkte Erwaehnungen:** n in m Notizen (setzt /verknuepfen; Erwähnungen gesamt k); je Entitaet Anzahl und erste Stelle
 - **L2 Entitaeten ohne eingehenden Link:** Liste
 - **L3 Fehlende Rueckverweise:** `A -> B (Z. n)`
 

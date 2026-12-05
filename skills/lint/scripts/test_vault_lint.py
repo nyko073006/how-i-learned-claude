@@ -5,12 +5,14 @@
 import atexit
 import contextlib
 import datetime
+import io
 import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 
@@ -28,6 +30,9 @@ import vault_lint as vl  # noqa: E402
 
 HEUTE = datetime.date(2026, 10, 15)
 DIENST = "02 Projekte/Dienst"
+# Tests, die den Skill verknuepfen neben dem Lint brauchen; einzeln installiert gilt die alte L1-Zaehlung.
+MIT_VERKNUEPFEN = os.path.isfile(os.path.join(vl.VERKNUEPFEN_SKRIPTE, "verknuepfen.py"))
+OHNE_VK = "Skill verknuepfen liegt nicht neben dem Lint"
 
 
 @contextlib.contextmanager
@@ -544,7 +549,8 @@ class Graph(VaultTest):
         self.assertIn("Kappa f", out[8])
 
     def l1(self, files):
-        return self.bau(files)["graph"]["L1"]
+        """Alte Zaehlung (l1_mentions); L1 selbst zaehlt wie /verknuepfen, siehe L1WieVerknuepfen."""
+        return self.bau(files)["graph"]["L1_gesamt"]
 
     def test_l1_fehlervault(self):
         r = vl.analyse(os.path.join(TESTDATEN, "L1", "fehler"), HEUTE)
@@ -640,6 +646,7 @@ class Graph(VaultTest):
         with mock.patch.object(vl, "is_dienst", return_value=True):
             self.assertEqual(self.l1(files), [])
 
+    @unittest.skipUnless(MIT_VERKNUEPFEN, OHNE_VK)
     def test_summary_l1_l2(self):
         r = self.bau({
             f"{ENT}/Kappa.md": ent("werkzeug"),
@@ -687,6 +694,224 @@ class Graph(VaultTest):
         self.assertIn("    … +2\n  L5", vl.summary(r, "graph"))
 
 
+class L1WieVerknuepfen(VaultTest):
+    """L1 zaehlt wie `/verknuepfen link`, wenn der Skill daneben liegt; L1_gesamt bleibt die alte Zaehlung."""
+    KAPPA = f"{ENT}/Kappa.md"
+    DREI = "03 Bereiche/A/drei.md"
+    FILES = {
+        KAPPA: ent("werkzeug"),
+        "03 Bereiche/A/eins.md": FM + "# Kappa\n\nKappa hier.\n",   # Ueberschrift geschuetzt, Fund Z.7
+        "03 Bereiche/A/zwei.md": FM + "> Kappa im Zitat\n",          # nur geschuetzte Stelle
+        DREI: FM + "Kappa gesperrt\n",                               # Sperrliste: Kappa hier aus
+        "00 Kontext/Claude.MD/alt.md": FM + "Kappa\n",               # keine Quelle fuer /verknuepfen
+    }
+    GESAMT = ["00 Kontext/Claude.MD/alt.md", DREI, "03 Bereiche/A/eins.md", "03 Bereiche/A/zwei.md"]
+
+    def lauf(self):
+        d = tempfile.mkdtemp(prefix="vault-lint-sperre-")
+        self.addCleanup(shutil.rmtree, d)
+        pfad = os.path.join(d, "sperre.json")
+        with open(pfad, "w", encoding="utf-8") as fh:
+            json.dump({"version": 1, "notes": {self.DREI: {"gesetzt": [], "gesperrt": [self.KAPPA]}}}, fh)
+        with mock.patch.dict(os.environ, {"AUTO_LINK_SPERRE": pfad}):
+            return self.bau(self.FILES)
+
+    def ohne_verknuepfen(self):
+        with mock.patch.object(vl, "VERKNUEPFEN_SKRIPTE", "/gibt/es/nicht", create=True):
+            return self.lauf()
+
+    @unittest.skipUnless(MIT_VERKNUEPFEN, OHNE_VK)
+    def test_l1_meldet_nur_was_verknuepfen_setzt(self):
+        g = self.lauf()["graph"]
+        self.assertEqual(g.get("L1_regel"), "verknuepfen")
+        self.assertEqual([(f["note"], f["entity"], f["line"]) for f in g["L1"]],
+                         [("03 Bereiche/A/eins.md", self.KAPPA, 7)])
+        self.assertEqual((g["L1"][0]["text"], g["L1"][0]["link"]), ("Kappa hier.", "[[Kappa]]"))
+
+    def test_l1_gesamt_bleibt_alte_zaehlung(self):
+        g = self.lauf()["graph"]
+        self.assertEqual(sorted(f["note"] for f in g.get("L1_gesamt", [])), self.GESAMT)
+
+    @unittest.skipUnless(MIT_VERKNUEPFEN, OHNE_VK)
+    def test_altes_verknuepfen_ohne_vorschau_alte_zaehlung(self):
+        err = io.StringIO()
+        try:
+            with mock.patch.dict(sys.modules, {"verknuepfen": types.ModuleType("verknuepfen")}), \
+                    contextlib.redirect_stderr(err):
+                g = self.lauf()["graph"]
+        except AttributeError as ex:
+            self.fail("Lint bricht mit altem verknuepfen ab: %s" % ex)
+        self.assertEqual(g["L1_regel"], "erwaehnungen")
+        self.assertEqual(g["L1"], g["L1_gesamt"])
+        self.assertIn("vorschau", err.getvalue())
+
+    def test_ohne_verknuepfen_alte_zaehlung_als_l1(self):
+        g = self.ohne_verknuepfen()["graph"]
+        self.assertEqual(g.get("L1_regel"), "erwaehnungen")
+        self.assertEqual(sorted(f["note"] for f in g["L1"]), self.GESAMT)
+        self.assertEqual(g["L1"], g.get("L1_gesamt"))
+
+    @unittest.skipUnless(MIT_VERKNUEPFEN, OHNE_VK)
+    def test_summary_mit_verknuepfen(self):
+        s = vl.summary(self.lauf(), "graph")
+        self.assertIn("  L1 Unverlinkte Erwähnungen: 1 in 1 Notizen (setzt /verknuepfen; Erwähnungen gesamt:"
+                      " 4 in 4 Notizen)\n    Kappa: 1 (erste: eins:7)\n", s)
+
+    def test_summary_ohne_verknuepfen(self):
+        s = vl.summary(self.ohne_verknuepfen(), "graph")
+        self.assertIn("  L1 Erwähnungen gesamt: 4 in 4 Notizen (ohne /verknuepfen gezählt)\n"
+                      "    Kappa: 4 (erste: alt:5)\n", s)
+        self.assertNotIn("Unverlinkte", s)
+
+
+class Platzhalter(unittest.TestCase):
+    """iCloud-Platzhalter (macOS, Flag dataless) vor dem Lesen per brctl laden, sonst haengt read()."""
+    A, B = "/v/a.md", "/v/b.md"
+
+    def stat(self, **kw):
+        return mock.patch.object(vl.os, "lstat", return_value=types.SimpleNamespace(**kw))
+
+    def test_ist_platzhalter_liest_flag_dataless(self):
+        with self.stat(st_flags=0x40000000 | 0x8060):
+            self.assertTrue(vl.ist_platzhalter("x.md"))
+        with self.stat(st_flags=0x8060):   # andere Flags (versteckt usw.), Inhalt da
+            self.assertFalse(vl.ist_platzhalter("x.md"))
+        with self.stat():                  # ohne st_flags (Linux, Windows)
+            self.assertFalse(vl.ist_platzhalter("x.md"))
+        with mock.patch.object(vl.os, "lstat", side_effect=OSError):
+            self.assertFalse(vl.ist_platzhalter("x.md"))
+
+    def test_platzhalter_nur_markdown_ausserhalb_skip_dirs(self):
+        d = tempfile.mkdtemp(prefix="vault-lint-icloud-")
+        self.addCleanup(shutil.rmtree, d)
+        for rel in ("a.md", "b.txt", ".trash/c.md", ".obsidian/d.md", "03 Bereiche/e.md"):
+            os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+            open(os.path.join(d, rel), "w").close()
+        with mock.patch.object(vl, "ist_platzhalter", return_value=True):
+            self.assertEqual(sorted(os.path.relpath(p, d) for p in vl.platzhalter(d)), ["03 Bereiche/e.md", "a.md"])
+        self.assertEqual(vl.platzhalter(d), [])   # echte Dateien sind keine Platzhalter
+
+    def laden(self, pfade, bereit_ab=None, frist=10.0, fehler=None, dauer=0.0):
+        """Fake-Welt: Platzhalter sind ab Zeit bereit_ab geladen (Zahl fuer alle, dict je Pfad, None: nie).
+        brctl braucht dauer Sekunden und wirft fuer Pfade aus fehler die dort genannte Ausnahme; die Uhr
+        laeuft nur per schlafen und brctl. Gibt (Rueckgabe, angestossene Pfade, Endzeit, stderr)."""
+        welt = types.SimpleNamespace(zeit=0.0, geladen=[])
+        fehler = fehler or {}
+
+        def schlafen(s):
+            self.assertGreater(s, 0)
+            welt.zeit += s
+
+        def brctl(p):
+            welt.zeit += dauer
+            if p in fehler:
+                raise fehler[p]
+            welt.geladen.append(p)
+
+        def ist(p):
+            b = bereit_ab.get(p) if isinstance(bereit_ab, dict) else bereit_ab
+            return b is None or welt.zeit < b
+
+        err = io.StringIO()
+        with mock.patch.object(vl, "platzhalter", return_value=list(pfade)), \
+                mock.patch.object(vl, "ist_platzhalter", side_effect=ist), \
+                contextlib.redirect_stderr(err):
+            r = vl.platzhalter_laden("/v", frist, laden=brctl, uhr=lambda: welt.zeit, schlafen=schlafen)
+        return r, welt.geladen, welt.zeit, err.getvalue()
+
+    def test_ohne_platzhalter_kein_brctl_und_still(self):
+        self.assertEqual(self.laden([]), ((0, 0), [], 0.0, ""))
+
+    def test_laedt_jeden_platzhalter_und_wartet_bis_alle_da(self):
+        r, geladen, zeit, err = self.laden([self.A, self.B], bereit_ab=2.0)
+        self.assertEqual(r, (2, 0))
+        self.assertEqual(geladen, [self.A, self.B])
+        self.assertEqual(zeit, 2.0)
+        self.assertIn("iCloud: 2 Platzhalter", err)
+        self.assertIn("2 Platzhalter geladen", err)
+
+    def test_frist_beendet_das_warten(self):
+        r, _geladen, zeit, err = self.laden([self.A, self.B], bereit_ab=None, frist=5.0)
+        self.assertEqual(r, (2, 2))
+        self.assertEqual(zeit, 5.0)
+        self.assertIn("2 von 2 Platzhaltern nicht geladen (Frist 5 s)", err)
+
+    def test_frist_begrenzt_auch_das_anstossen(self):
+        pfade = ["/v/%d.md" % i for i in range(5)]
+        r, geladen, zeit, err = self.laden(pfade, bereit_ab=None, frist=2.5, dauer=1.0)
+        self.assertEqual(r, (5, 5))
+        self.assertEqual(geladen, pfade[:3])
+        self.assertEqual(zeit, 3.0)
+        self.assertIn("5 von 5 Platzhaltern nicht geladen (Frist 2.5 s)", err)
+
+    def test_abgelehnte_datei_wird_nicht_abgewartet(self):
+        # brctl lehnt Pfade ausserhalb von iCloud mit Exit 1 ab (Google Drive, Dropbox tragen dasselbe Flag),
+        # oder es haengt oder scheitert bei einer Datei: die anderen trotzdem anstossen und nur sie abwarten.
+        for ex in (subprocess.CalledProcessError(1, "brctl"), subprocess.TimeoutExpired("brctl", 30),
+                   OSError(5, "Input/output error")):
+            with self.subTest(ex=type(ex).__name__):
+                r, geladen, zeit, err = self.laden([self.A, self.B], bereit_ab={self.A: None, self.B: 2.0},
+                                                   fehler={self.A: ex})
+                self.assertEqual(r, (2, 1))
+                self.assertEqual(geladen, [self.B])
+                self.assertEqual(zeit, 2.0)
+                self.assertIn("1 Datei(en) lehnte brctl ab oder hing", err)
+                self.assertIn("1 von 2 Platzhaltern nicht geladen", err)
+
+    def test_frist_null_schaltet_ab(self):
+        with mock.patch.object(vl, "platzhalter", side_effect=AssertionError("nicht suchen")):
+            self.assertEqual(vl.platzhalter_laden("/v", 0), (0, 0))
+
+    def test_brctl_fehlt_meldet_und_wartet_nicht(self):
+        for ex in (FileNotFoundError("brctl"), PermissionError("brctl")):   # fehlt oder nicht ausfuehrbar
+            with self.subTest(ex=type(ex).__name__):
+                r, geladen, zeit, err = self.laden([self.A, self.B], bereit_ab=None, fehler={self.A: ex})
+                self.assertEqual(r, (2, 2))
+                self.assertEqual((geladen, zeit), ([], 0.0))
+                self.assertIn("brctl nicht aufrufbar", err)
+
+    def test_brctl_aufruf(self):
+        with mock.patch.object(vl.subprocess, "run") as run:
+            vl.brctl_laden("/v/a b.md")
+        self.assertEqual(run.call_count, 1)
+        args, kw = run.call_args
+        self.assertEqual(args[0], ["/usr/bin/brctl", "download", "/v/a b.md"])
+        self.assertEqual(kw.get("timeout"), 30)
+        self.assertIs(kw.get("check"), True)   # Exit 1 (Pfad nicht in iCloud) wird zur Ausnahme
+
+
+class IcloudFrist(unittest.TestCase):
+    def test_vorgabe_600(self):
+        self.assertEqual(vl.icloud_frist(), 600)
+        with mit_einstellungen(icloud_frist=None):
+            self.assertEqual(vl.icloud_frist(), 600)
+
+    def test_wert_aus_einstellungen(self):
+        for wert in (0, 30, 2.5, 86400):
+            with mit_einstellungen(icloud_frist=wert):
+                self.assertEqual(vl.icloud_frist(), wert)
+
+    def test_falscher_wert_klartext(self):
+        # 10**400 kommt aus JSON als Ganzzahl und liesse start + frist ueberlaufen
+        for wert in ("30", True, [1], -1, float("inf"), float("nan"), 86401, 10 ** 400):
+            with self.subTest(wert=wert), mit_einstellungen(icloud_frist=wert) as pfad:
+                with self.assertRaises(vl.EinstellungsFehler) as cm:
+                    vl.einstellungen_vorab_pruefen()
+                self.assertIn("icloud_frist", str(cm.exception))
+                self.assertIn(pfad, str(cm.exception))
+
+    def test_main_laedt_platzhalter_vor_dem_lesen(self):
+        v = tempfile.mkdtemp(prefix="vault-lint-icloud-")
+        self.addCleanup(shutil.rmtree, v)
+        folge, analyse = [], vl.analyse
+        with mit_einstellungen(icloud_frist=7), \
+                mock.patch.object(vl, "platzhalter_laden", side_effect=lambda *a: folge.append(("laden",) + a)), \
+                mock.patch.object(vl, "analyse", side_effect=lambda *a: folge.append(("analyse",)) or analyse(*a)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(vl.main(["--vault", v]), 0)
+        self.assertEqual(folge, [("laden", v, 7), ("analyse",)])
+
+
 class Cli(unittest.TestCase):
     def lauf(self, *args, einst=None):
         d = tempfile.mkdtemp(prefix="vault-lint-cli-")
@@ -729,6 +954,30 @@ class Cli(unittest.TestCase):
                     self.assertIn(pfad, r.stderr)
                     self.assertNotIn("Traceback", r.stderr)
                     self.assertEqual(r.stdout, "")
+
+    @unittest.skipUnless(MIT_VERKNUEPFEN, OHNE_VK)
+    def test_cli_l1_zaehlt_mit_verknuepfen(self):
+        # Als Skript gestartet ist vault_lint __main__, verknuepfen laedt eine zweite Kopie vault_lint
+        v = tempfile.mkdtemp(prefix="vault-lint-cli-vault-")
+        self.addCleanup(shutil.rmtree, v)
+        for rel, inhalt in ((f"{ENT}/Kappa.md", ent("werkzeug")), ("03 Bereiche/A/n.md", FM + "# Kappa\n\nKappa hier.\n")):
+            os.makedirs(os.path.dirname(os.path.join(v, rel)), exist_ok=True)
+            with open(os.path.join(v, rel), "w", encoding="utf-8") as fh:
+                fh.write(inhalt)
+        r, _, _ = self.lauf("--vault", v, "--teil", "graph")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("  L1 Unverlinkte Erwähnungen: 1 in 1 Notizen (setzt /verknuepfen; Erwähnungen gesamt: 1 in 1"
+                      " Notizen)\n    Kappa: 1 (erste: n:7)\n", r.stdout)
+
+    def test_cli_icloud_frist_falsch_exit2(self):
+        v = tempfile.mkdtemp(prefix="vault-lint-cli-vault-")
+        self.addCleanup(shutil.rmtree, v)
+        r, pfad, _ = self.lauf("--vault", v, einst=json.dumps({"icloud_frist": "viel"}))
+        self.assertEqual(r.returncode, 2, r.stderr)
+        self.assertIn("icloud_frist", r.stderr)
+        self.assertIn(pfad, r.stderr)
+        self.assertNotIn("Traceback", r.stderr)
+        self.assertEqual(r.stdout, "")
 
     def test_cli_richtiger_typ_bleibt_gruen(self):
         v = tempfile.mkdtemp(prefix="vault-lint-cli-vault-")

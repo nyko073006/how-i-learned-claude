@@ -31,6 +31,8 @@ Einstellungen stehen in `~/.config/claude-skills/einstellungen.json` (Pfad per E
   Klartext und Exit 2 ab.
 - `dienst_ordner` (optional, Vorgabe leer): Vault-relativer Ordner fuer dienstliche Notizen.
   Leer heisst: die Dienst-Ausnahme in L1 und die Pruefung L5 entfallen.
+- `icloud_frist` (optional, Vorgabe 600, hoechstens 86400): so viele Sekunden wartet das Pruefskript
+  hoechstens auf iCloud-Platzhalter, `0` schaltet das Vorabladen ab. Sonst: Klartext und Exit 2.
 
 Pruefen ob es funktioniert:
 
@@ -67,14 +69,16 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --vault ~/anderes-vault -
 | Option | Bedeutung |
 |--------|-----------|
 | `--json DATEI` | alle Funde mit Pfad und Zeile, dazu `counts` und `index` |
-| `--teil` | `alles` (Vorgabe), `orphans`, `inbox`, `projekte`, `index` |
+| `--teil` | `alles` (Vorgabe), `orphans`, `inbox`, `projekte`, `index`, `graph` |
 | `--vault PFAD` | Vorgabe: Einstellung `vault`; fehlt beides, Exit 2 mit Klartext |
 | `--heute JJJJ-MM-TT` | Stichtag fuer Altersangaben (Hub-Aktualitaet, Pre-Backlog) |
 
 - Links loest es wie Obsidian auf: Name, Pfad-Ende, Alias, Abschnitt, Block, Einbettung, Markdown-Link (auch ohne Endung), Frontmatter; Gross/Klein egal. Code zaehlt nicht, Codebloecke enden wie in CommonMark nur an einer Zeile ohne Info-String.
 - Links aus `Index.md` und `Lint-Reports/` zaehlen nicht als eingehend, weil der Lint beide selbst schreibt.
 - Fuer Schritt 2 liefert es je Waise die Stellen, an denen sie erwaehnt, aber nicht verlinkt ist (`mentions`).
-- Am 15.10.2026 gegen Obsidians `app.metadataCache` abgeglichen: Waisen (15), Notizzahl (475) und offene Links (18 Notizen) deckungsgleich. Laufzeit damals rund 0,25 s fuer 641 Notizen (Stand 16.11.2026: rund 2,3 s fuer 1586 Notizen mit Graph-Pruefungen).
+- L1 zaehlt seit 1.9.0 wie `/verknuepfen`: Liegt der Skill daneben, stehen unter `graph.L1` genau die Stellen, die `verknuepfen.py link --alle` setzen wuerde (`vorschau` in `verknuepfen.py`, die Regel steht nur dort). `graph.L1_gesamt` ist die alte Zaehlung jeder Erwaehnung, `graph.L1_regel` sagt, welche gilt. Ohne den Skill ist `L1` die alte Zaehlung („Erwähnungen gesamt“). Am 05.12.2026 im echten Vault: L1 6 in 2 Notizen, deckungsgleich mit dem Trockenlauf von `link --alle`, Erwaehnungen gesamt 421.
+- iCloud-Platzhalter laedt es seit 1.9.0 vor dem Lesen (macOS, Flag `dataless`): je Datei `brctl download`, dann warten, bis keiner uebrig ist, hoechstens `icloud_frist` Sekunden, Meldung auf stderr. Dateien, die `brctl` ablehnt (Google Drive und Dropbox setzen dasselbe Flag, `brctl` antwortet mit Exit 1) oder bei denen es haengt, werden nicht abgewartet. Grund: 1.541 von 2.028 Notizen waren Platzhalter, das stille Nachladen beim Lesen hing je Datei, der Lauf stand zwoelf Minuten bei 0 % CPU.
+- Am 15.10.2026 gegen Obsidians `app.metadataCache` abgeglichen: Waisen (15), Notizzahl (475) und offene Links (18 Notizen) deckungsgleich. Laufzeit damals rund 0,25 s fuer 641 Notizen (Stand 16.11.2026: rund 2,3 s fuer 1586 Notizen mit Graph-Pruefungen; 05.12.2026: rund 9 s fuer 1.895 Notizen, davon rund 6,5 s fuer L1 ueber `vorschau`).
 - Tests in `scripts/test_vault_lint.py`: jeder baut sich einen Wegwerf-Vault, jede Graph-Pruefung hat einen Fehler- und einen sauberen Testvault unter `scripts/testdaten/`.
 
 ## Was der Skill tut (6 Schritte plus 4b)
@@ -205,6 +209,7 @@ lint/
 
 | Version | Datum | Aenderungen |
 |---------|-------|-------------|
+| 1.9.0 | 2026-12-05 | L1 zaehlt wie `/verknuepfen` (alte Zaehlung als `L1_gesamt`), iCloud-Platzhalter vor dem Lesen laden (Einstellung `icloud_frist`), mit Tests und Mutationsprobe |
 | 1.8.0 | 2026-12-05 | Ausnahme je Projekt: Hub-Frontmatter `lint_wurzel_erlaubt` erlaubt einzelne Wurzeldateien (Unicode-Form egal), mit Tests |
 | 1.6.0 | 2026-11-16 | Knowledge Graph: Entitaeten-Register und Pruefungen L1 bis L5 (Schritt 4b, `--teil graph`) mit Testvaults und Mutationstests |
 | 1.5.0 | 2026-10-15 | Pruefskript `scripts/vault_lint.py` mit Tests; Links aus Index und Reports zaehlen nicht; Ausnahmen `memory/`, `06 Archiv/`, `AGENTS.md`, `Index.md` festgeschrieben; Hinweise zu Wurzel und Bereichen (3e) |

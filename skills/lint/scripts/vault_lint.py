@@ -10,13 +10,18 @@ ist. Aendert nichts im Vault, nur Python-Standardbibliothek.
                              [--teil alles|orphans|inbox|projekte|index|graph]
 
 Ausgabe: kurze Zusammenfassung auf stdout, volle Daten in der JSON-Datei.
+
+L1 zaehlt wie /verknuepfen, wenn der Skill daneben liegt (sonst jede Erwaehnung).
+Vorher werden iCloud-Platzhalter geladen (brctl), Meldung auf stderr.
 """
 import argparse
 import datetime
 import json
 import os
 import re
+import subprocess
 import sys
+import time
 import unicodedata
 from collections import OrderedDict
 from urllib.parse import unquote
@@ -71,11 +76,31 @@ def vault_vorgabe():
     return v if isinstance(v, str) and v.strip() else None
 
 
+ICLOUD_FRIST_VORGABE = 600  # Sekunden; 1.534 Platzhalter brauchten am 05.12.2026 rund 160 s
+ICLOUD_FRIST_MAX = 86400  # ein Tag; auch Schutz vor Ganzzahlen, die start + frist ueberlaufen liessen
+
+
+def icloud_frist():
+    """Hoechstens so viele Sekunden auf iCloud-Platzhalter warten (Einstellung icloud_frist, 0 = nicht
+    vorab laden). Fehlt der Wert oder ist er null: Vorgabe. Keine Zahl von 0 bis ICLOUD_FRIST_MAX
+    (auch NaN, Unendlich, Wahrheitswert): EinstellungsFehler."""
+    w = einstellungen().get("icloud_frist")
+    if w is None:
+        return ICLOUD_FRIST_VORGABE
+    zahl = isinstance(w, (int, float)) and not isinstance(w, bool)
+    if not zahl or not 0 <= w <= ICLOUD_FRIST_MAX:
+        raise EinstellungsFehler("Einstellung `icloud_frist` in %s muss eine Zahl von 0 bis %d sein (Sekunden), "
+                                 "gefunden: %s" % (einstellungen_pfad(), ICLOUD_FRIST_MAX,
+                                                   repr(w)[:24] if zahl else _typname(w)))
+    return w
+
+
 def einstellungen_vorab_pruefen():
-    """Einstellungsdatei vor der Arbeit einmal pruefen (vault, dienst_ordner): Fehler als Klartext
-    (EinstellungsFehler), nicht mitten im Lauf. Einzige Stelle fuer lint, verknuepfen und eichen."""
+    """Einstellungsdatei vor der Arbeit einmal pruefen (vault, dienst_ordner, icloud_frist): Fehler als
+    Klartext (EinstellungsFehler), nicht mitten im Lauf. Einzige Stelle fuer lint, verknuepfen und eichen."""
     vault_vorgabe()  # auch mit --vault: ein falscher Typ in der Datei wird nie still uebergangen
     dienst_ordner()
+    icloud_frist()
 
 
 def vault_waehlen(arg):
@@ -152,6 +177,90 @@ def walk(vault):
             r = f if rel == "." else os.path.join(rel, f)
             out[nfc(r.replace(os.sep, "/"))] = os.path.join(root, f)
     return out
+
+
+# iCloud-Platzhalter: Datei steht im Ordner, ihr Inhalt liegt nur in der Cloud (macOS, chflags "dataless").
+# Liest man sie, laedt macOS still nach und das Lesen haengt je Datei (Fehlerlog Skills, 05.12.2026);
+# `brctl download` stoesst das Laden an und kehrt sofort zurueck, die Datei kommt Sekunden spaeter.
+SF_DATALESS = 0x40000000
+BRCTL = "/usr/bin/brctl"
+BRCTL_FRIST = 30  # Sekunden je Aufruf; brctl kehrt sonst nach rund 0,01 s zurueck
+PLATZHALTER_PAUSE = 1.0
+
+
+def ist_platzhalter(pfad):
+    """True, wenn der Inhalt nur in iCloud liegt. lstat laedt nichts nach; ohne st_flags (nicht macOS) False."""
+    try:
+        return bool(getattr(os.lstat(pfad), "st_flags", 0) & SF_DATALESS)
+    except OSError:
+        return False
+
+
+def platzhalter(vault):
+    """Absolute Pfade aller .md-Platzhalter im Vault, Ordner aus SKIP_DIRS ausgenommen."""
+    out = []
+    for root, dirs, files in os.walk(vault):
+        dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+        out += [os.path.join(root, f) for f in sorted(files)
+                if f.endswith(".md") and ist_platzhalter(os.path.join(root, f))]
+    return out
+
+
+def brctl_laden(pfad):
+    """Stoesst das Laden einer Datei aus iCloud an (kehrt vor dem Ende des Ladens zurueck). Exit 1, etwa
+    bei Dateien in Google Drive oder Dropbox ("outside of any CloudDocs app library"), wirft
+    CalledProcessError, eine haengende Anfrage TimeoutExpired."""
+    subprocess.run([BRCTL, "download", pfad], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                   timeout=BRCTL_FRIST, check=True)
+
+
+def platzhalter_laden(vault, frist, laden=None, uhr=time.monotonic, schlafen=time.sleep):
+    """Laedt vor einem Lauf ueber den ganzen Vault alle Platzhalter: je Datei `brctl download`, dann
+    warten, bis keiner der angestossenen mehr uebrig ist, alles zusammen hoechstens frist Sekunden
+    (0 = gar nicht; ein laufender brctl-Aufruf kann sie um BRCTL_FRIST ueberziehen). Dateien, die brctl
+    ablehnt oder bei denen es haengt, werden nicht abgewartet. Fehlt brctl, bricht es sofort ab.
+    Meldet auf stderr, gibt (Platzhalter gefunden, danach noch offen)."""
+    if not frist:
+        return 0, 0
+    pfade = platzhalter(vault)
+    if not pfade:
+        return 0, 0
+    laden = laden or brctl_laden
+    start = uhr()
+    ende = start + frist
+    print("iCloud: %d Platzhalter im Vault, lade sie vorab (hoechstens %g s) ..." % (len(pfade), frist),
+          file=sys.stderr)
+    angestossen, abgelehnt = [], 0
+    for p in pfade:
+        if uhr() >= ende:
+            break
+        try:
+            laden(p)
+        except (FileNotFoundError, PermissionError) as ex:  # brctl selbst fehlt oder ist nicht ausfuehrbar
+            print("iCloud: brctl nicht aufrufbar (%s); %d Platzhalter nicht geladen, das Lesen kann haengen."
+                  % (ex, len(pfade)), file=sys.stderr)
+            return len(pfade), len(pfade)
+        except (OSError, subprocess.SubprocessError):
+            abgelehnt += 1
+        else:
+            angestossen.append(p)
+    if abgelehnt:
+        print("iCloud: %d Datei(en) lehnte brctl ab oder hing (nicht in iCloud, etwa Google Drive oder "
+              "Dropbox?); sie werden nicht abgewartet." % abgelehnt, file=sys.stderr)
+    warten = angestossen
+    while warten:
+        warten = [p for p in warten if ist_platzhalter(p)]
+        rest = ende - uhr()
+        if not warten or rest <= 0:
+            break
+        schlafen(min(PLATZHALTER_PAUSE, rest))
+    offen = [p for p in pfade if ist_platzhalter(p)]
+    if offen:
+        print("iCloud: %d von %d Platzhaltern nicht geladen (Frist %g s), das Lesen kann haengen."
+              % (len(offen), len(pfade), frist), file=sys.stderr)
+    else:
+        print("iCloud: %d Platzhalter geladen (%.0f s)." % (len(pfade), uhr() - start), file=sys.stderr)
+    return len(pfade), len(offen)
 
 
 def read(path):
@@ -497,6 +606,36 @@ def l1_mentions(ents, sources, texts, links):
     return found
 
 
+# Nachbar-Skill /verknuepfen: L1 zaehlt mit dessen Regel, wenn er neben dem Lint installiert ist.
+VERKNUEPFEN_SKRIPTE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__)))),
+                                   "verknuepfen", "scripts")
+
+
+def _verknuepfen():
+    """Modul verknuepfen aus dem Nachbar-Skill oder None, wenn er fehlt (der Lint bleibt einzeln installierbar)."""
+    if not os.path.isfile(os.path.join(VERKNUEPFEN_SKRIPTE, "verknuepfen.py")):
+        return None
+    if VERKNUEPFEN_SKRIPTE not in sys.path:
+        sys.path.insert(0, VERKNUEPFEN_SKRIPTE)
+    import verknuepfen  # erst hier: verknuepfen importiert vault_lint
+    if not callable(getattr(verknuepfen, "vorschau", None)):
+        print("Lint: verknuepfen ohne vorschau() (aelter als 1.3.0), L1 zaehlt jede Erwaehnung.", file=sys.stderr)
+        return None
+    return verknuepfen
+
+
+def l1_verknuepfen(vk, vault, files, texts, resolver, ents):
+    """L1 nach der Regel von /verknuepfen: genau die Stellen, die `link --alle` setzen wuerde
+    (geschuetzte Stellen, Sperrliste, Alias-Links in Tabellen ausgenommen). Die Regel steht nur dort."""
+    out = []
+    for c in vk.vorschau(vk.Vault(vault, files, texts, resolver, ents)):
+        raw = texts[c["note"]].split("\n")
+        i = c["line"] - 1
+        out.append({"note": c["note"], "entity": c["entity"], "name": c["name"], "line": c["line"],
+                    "text": raw[i][:160] if i < len(raw) else "", "link": c["link"]})
+    return out
+
+
 def l2_entity_orphans(ents, incoming):
     """L2: Entitaeten ohne eingehenden Link (unabhaengig von orphan_exempt)."""
     return sorted(e for e in ents if not incoming.get(e))
@@ -791,9 +930,15 @@ def analyse(vault, today):
     }
     ents = entities(notes, texts)
     sources = [f for f in notes if not is_underscore_or_excluded(f) and not is_generated(f)]
+    l1_gesamt = l1_mentions(ents, sources, texts, links)
+    vk = _verknuepfen()
+    if vk is None:
+        l1, l1_regel = l1_gesamt, "erwaehnungen"
+    else:
+        l1, l1_regel = l1_verknuepfen(vk, vault, files, texts, resolver, ents), "verknuepfen"
     graph = {"entities": {p: {"type": e["type"], "names": e["names"]} for p, e in ents.items()},
              "L4": l4_conflicts(ents, resolver),
-             "L1": l1_mentions(ents, sources, texts, links),
+             "L1": l1, "L1_gesamt": l1_gesamt, "L1_regel": l1_regel,
              "L2": l2_entity_orphans(ents, incoming),
              "L3": l3_backlinks(ents, links, texts),
              "L5": l5_dienst(ents, links)}
@@ -903,7 +1048,13 @@ def summary(r, teil="alles"):
         out.append("[7] Graph: %d Entitäten (%s)" % (len(g["entities"]),
                                                      ", ".join("%s %d" % (t, n[t]) for t in ENTITY_TYPES)))
         l1 = g["L1"]
-        out.append("  L1 Unverlinkte Erwähnungen: %d in %d Notizen" % (len(l1), len({f["note"] for f in l1})))
+        n1 = "%d in %d Notizen" % (len(l1), len({f["note"] for f in l1}))
+        if g.get("L1_regel") == "verknuepfen":
+            ges = g["L1_gesamt"]
+            out.append("  L1 Unverlinkte Erwähnungen: %s (setzt /verknuepfen; Erwähnungen gesamt: %d in %d Notizen)"
+                       % (n1, len(ges), len({f["note"] for f in ges})))
+        else:
+            out.append("  L1 Erwähnungen gesamt: %s (ohne /verknuepfen gezählt)" % n1)
         per = OrderedDict()
         for f in l1:
             per.setdefault(f["entity"], []).append(f)
@@ -945,6 +1096,7 @@ def main(argv=None):
         print("Vault nicht gefunden: %s" % vault, file=sys.stderr)
         return 2
     today = datetime.date.fromisoformat(a.heute) if a.heute else datetime.date.today()
+    platzhalter_laden(vault, icloud_frist())
     r = analyse(vault, today)
     if a.json:
         with open(a.json, "w", encoding="utf-8") as fh:

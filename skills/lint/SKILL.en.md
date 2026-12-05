@@ -8,7 +8,7 @@ description: >
   and suggests fixes.
   Use when the user says "lint", "vault check", "check the vault", "health check",
   "orphans", "project-compliance", "project-check", "graph check", "unlinked mentions".
-version: 1.8.0
+version: 1.9.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -44,6 +44,7 @@ German version: [SKILL.md](SKILL.md)
 - **Structure:** PARA (00 Kontext, 01 Inbox, 02 Projekte, 03 Bereiche, 04 Ressourcen, 05 Daily Notes, 06 Archiv, 07 Anhaenge)
 - **Log:** `<VAULT>/log.md`
 - **Work folder (optional):** setting `dienst_ordner` in `~/.config/claude-skills/einstellungen.json`, a vault-relative folder for work notes (e.g. `"02 Projekte/Dienst"`). Missing or empty means every check on work notes is off (the L1 exception and L5).
+- **iCloud deadline (optional):** setting `icloud_frist` (seconds, default 600, at most 86400, `0` turns preloading off): the longest the checker script waits for iCloud placeholders.
 
 ## Invocation
 
@@ -70,6 +71,8 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --json <scratchpad>/lint.
 - Links from `Index.md` and `Lint-Reports/` do not count as incoming, because lint writes both itself; otherwise its own report would rescue the orphans it reports.
 - Phase 2 stays manual. For each orphan the script lists, under `mentions`, the places that name it as text or path without linking it.
 - Knowledge graph (since 1.6.0): `graph` holds the entity register and findings `L1` to `L5` (phase 4b). Rules come from the spec `03 Bereiche/Claude Code/2026-11-15 Spec Knowledge Graph.md`; every check has a faulty and a clean test vault under `scripts/testdaten/L<n>/`.
+- L1 counts like `/verknuepfen` (since 1.9.0): if the `verknuepfen` skill sits next to lint (`~/.claude/skills/verknuepfen/`), `L1` lists exactly the places `verknuepfen.py link --alle` would link, using its rule and block list instead of a second copy. `L1_gesamt` keeps the old count of every mention, `L1_regel` names the rule in use (`verknuepfen` or `erwaehnungen`). Without the skill, `L1` is the old count and the summary calls it "Erwähnungen gesamt" (all mentions).
+- iCloud placeholders (since 1.9.0): for a vault in iCloud the script first fetches every note whose content lives only in the cloud (macOS flag `dataless`): `brctl download` per file, then it waits until none is left, at most `icloud_frist` seconds, and reports on stderr. Files `brctl` rejects (Google Drive and Dropbox set the same flag) or hangs on are not waited for; if `brctl` is missing, preloading stops at once. Without this, reading hangs on each such file (skills error log, 2026-12-05).
 - Run it again after fixes; numbers "after fixes" come from the second run.
 - Tests: `python3 -I -m unittest discover -s ~/.claude/skills/lint/scripts`
 
@@ -88,12 +91,12 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --json <scratchpad>/lint.
    - Decisions frontmatter consistency
    - Pre-Backlog items older than 30 days (section as heading or paragraph, open `- [ ]` up to the next heading)
 4b. **Knowledge graph** (since v1.6.0). An entity is a note whose frontmatter `type:` is exactly `person`, `firma`, `projekt` or `werkzeug` (projects are their PMO HUB; not `_*` files, `06 Archiv/`, `Briefings/`, `memory/`). Names are title, aliases and, for a hub, the project name without ` - PMO HUB`.
-   - L1 Unlinked mentions: a note names an entity (case-insensitive, whole word, a hyphen belongs to the word) and never links it; one finding per note and entity; persons in notes from the work folder (setting `dienst_ordner`) do not count. Code, links, URLs, frontmatter, `memory/`, `06 Archiv/`, `Briefings/` and generated files are skipped
+   - L1 Unlinked mentions: a note names an entity (case-insensitive, whole word, a hyphen belongs to the word) and never links it; one finding per note and entity; persons in notes from the work folder (setting `dienst_ordner`) do not count. Code, links, URLs, frontmatter, `memory/`, `06 Archiv/`, `Briefings/` and generated files are skipped. With `/verknuepfen` installed, only what its `link` would set counts: headings, quotes, callouts, indented code, hashtags, paths, domains, comments, reference links, footnotes, `00 Kontext/Claude.MD/`, root system files, blocked entities and alias links in table rows are skipped as well; the old count is shown as "Erwähnungen gesamt"
    - L2 Entities without an incoming link, regardless of orphan exceptions
    - L3 Missing backlinks: entity A links B in the body, B links A neither in body nor frontmatter
    - L4 Contradictions: field does not fit the type (`kunde_von` person/firma to projekt, `nutzt` projekt to werkzeug, `entschieden_in` to a note that is no entity), missing target, value without `[[…]]`, same name on two entities
    - L5 Work boundary: entity of type `person` linked to or from the work folder (`dienst_ordner`) or stored there; no findings without the setting
-   - Handle L4 and L5 first, one by one. L1 stays long until the vault is linked; report count and first place per entity. Linking is the job of the `/verknuepfen` skill (stage 3 of the spec)
+   - Handle L4 and L5 first, one by one. With `/verknuepfen` installed, L1 shows only what `/verknuepfen` would fix; report count and first place per entity plus the "Erwähnungen gesamt" number. Do not link by hand during lint, offer `/verknuepfen`; afterwards L1 is usually 0 in the second run. If the first mention of a shorter name sits inside a longer one (e.g. "Claude" in "Claude Code"), the shorter entity only follows with the next `/verknuepfen` run. What remains in "Erwähnungen gesamt" sits in protected places or is blocked and stays unlinked on purpose
 5. **Report + log** — Markdown report in `Lint-Reports/` at the vault root (since v1.4.0; not the inbox, where it would count as an unsorted note), append-only log entry in `log.md`
 6. **Regenerate vault index** (since v1.3.0) — Pre-compiles `Index.md` at the vault root: active projects, areas, synthesis pages, context files, last 5 daily notes, last 3 lint reports, vault stats. Claude reads this page on session start instead of full-text searching the vault (Karpathy LLM Wiki Pattern: pre-processing over real-time search). File is overwritten on every run — no Dataview, only static wikilinks. See German [SKILL.md](SKILL.md) phase 6 for the full template and generation rules.
 
