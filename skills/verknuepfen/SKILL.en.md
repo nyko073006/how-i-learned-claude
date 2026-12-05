@@ -5,7 +5,7 @@ description: >
   on first mentions and proposes new entities and relations.
   Use when the user says "verknuepfen", "link the note", "link entities", "knowledge graph", "new entities",
   "candidates", "interlink", after writing a vault note, and at session end before the daily note.
-version: 1.2.5
+version: 1.3.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -160,11 +160,16 @@ with exit 1 and leaves it untouched; choose another `graph.qmd_index` or back th
 
 ## Limits and deviations
 
-- Lint L1 reports every mention outside code, frontmatter, links and URLs. `/verknuepfen` additionally protects
-  headings, quotes and callouts, indented code, hashtags, paths, domains, comments, reference links and footnotes, plus
-  `00 Kontext/Claude.MD/` and the root system files. `link` also deliberately does not fix: blocked
-  entities (block list) and links with an alias in table rows. An L1
-  finding therefore does not mean `link` fixes it.
+- Since lint 1.9.0, Lint L1 counts with `vorschau()` from `verknuepfen.py`, i.e. exactly the places `link --alle` would
+  link; after a full run L1 is usually 0 (if the first mention of a shorter name sits inside a longer one, e.g.
+  "Claude" in "Claude Code", the shorter entity follows with the next run). Lint keeps the old count of every mention as "Erwähnungen gesamt" (all mentions): it
+  also holds what `/verknuepfen` protects (headings, quotes and callouts, indented code, hashtags, paths, domains,
+  comments, reference links, footnotes, `00 Kontext/Claude.MD/`, root system files) and deliberately does not fix
+  (blocked entities, links with an alias in table rows). Changing the link rule changes Lint L1 too; the test
+  `test_lint_l1_danach_leer_gesamt_nur_geschuetzte_funde` keeps both in step.
+- iCloud placeholders: `link --alle`, `kandidaten` and `index` first fetch every note whose content lives only in iCloud
+  (`vault_lint.platzhalter_laden`: `brctl download` per file, wait at most `icloud_frist` seconds, default 600, `0` =
+  off; files `brctl` rejects, e.g. in Google Drive, are not waited for; report on stderr). `link NOTE...` does not preload, because the hook has only 15 s.
 - The hook `~/.claude/hooks/auto-link-entities.py` is active only after the swap. The old `auto-link-notes.py` keeps
   running until then. The user approves the swap; in `~/.claude/settings.json` under `hooks.PostToolUse`
   (matcher `Write|Edit`) the command is replaced by:

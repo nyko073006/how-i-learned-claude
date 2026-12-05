@@ -6,7 +6,7 @@ description: >
   Verwenden wenn der Nutzer "verknuepfen", "verlinke die notiz", "entitaeten verlinken", "link entities",
   "knowledge graph", "neue entitaeten", "kandidaten", "link note", "interlink" sagt, nach dem Schreiben
   einer Vault-Notiz und am Session-Ende vor der Daily Note.
-version: 1.2.5
+version: 1.3.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -164,10 +164,16 @@ sichern.
 
 ## Grenzen und Abweichungen
 
-- Lint L1 meldet jede Erwaehnung ausserhalb von Code, Frontmatter, Links und URLs. `/verknuepfen` schuetzt zusaetzlich
-  Ueberschriften, Zitate und Callouts, eingerueckten Code, Hashtags, Pfade, Domains, Kommentare, Referenzlinks und
-  Fussnoten sowie `00 Kontext/Claude.MD/` und die Wurzel-Systemdateien. Ausserdem behebt `link` absichtlich nicht:
-  gesperrte Entitaeten (Sperrliste) und Links mit Alias in Tabellenzeilen. Eine L1-Meldung heisst deshalb nicht, dass `link` sie behebt.
+- Lint L1 zaehlt seit lint 1.9.0 mit `vorschau()` aus `verknuepfen.py`, also genau die Stellen, die `link --alle` setzen
+  wuerde; nach einem vollen Lauf ist L1 in der Regel 0 (steckt die erste Erwaehnung eines kuerzeren Namens in einem laengeren,
+  etwa „Claude“ in „Claude Code“, setzt die kuerzere Entitaet erst der naechste Lauf). Die alte Zaehlung jeder Erwaehnung steht im Lint als „Erwähnungen gesamt“:
+  Sie enthaelt zusaetzlich, was `/verknuepfen` schuetzt (Ueberschriften, Zitate und Callouts, eingerueckter Code,
+  Hashtags, Pfade, Domains, Kommentare, Referenzlinks, Fussnoten, `00 Kontext/Claude.MD/`, Wurzel-Systemdateien) und
+  absichtlich nicht behebt (gesperrte Entitaeten, Links mit Alias in Tabellenzeilen). Wer die Link-Regel aendert, aendert
+  damit auch Lint L1; der Test `test_lint_l1_danach_leer_gesamt_nur_geschuetzte_funde` haelt beide zusammen.
+- iCloud-Platzhalter: `link --alle`, `kandidaten` und `index` laden vor dem Lesen alle Notizen, deren Inhalt nur in
+  iCloud liegt (`vault_lint.platzhalter_laden`: `brctl download` je Datei, warten hoechstens `icloud_frist` Sekunden,
+  Vorgabe 600, `0` = aus; Dateien, die `brctl` ablehnt, etwa in Google Drive, nicht abwarten; Meldung auf stderr). `link NOTIZ...` laedt nicht vorab, weil der Hook nur 15 s hat.
 - Der Hook `~/.claude/hooks/auto-link-entities.py` wird nicht mit dem Skill ausgeliefert. Fehlt die Datei, ist der
   Eintrag unten wirkungslos (der Befehl endet still mit `|| true`); der Skill selbst laeuft ohne Hook. Ist er
   vorhanden, wird er erst nach dem Tausch aktiv. Der alte `auto-link-notes.py` laeuft bis dahin weiter. Den Tausch gibt der Nutzer selbst frei; in `~/.claude/settings.json` unter `hooks.PostToolUse`

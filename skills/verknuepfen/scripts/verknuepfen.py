@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Kern des Skills /verknuepfen: verlinkt Erwaehnungen von Entitaeten im Vault.
 
-Regel wie Lint-Pruefung L1 (vault_lint.l1_mentions): Eine Quelle nennt eine
-Entitaet beim Titel oder Alias, ohne irgendwo auf sie zu verlinken. Je Entitaet
-wird die erste freie Erwaehnung zum Wikilink. Geschuetzte Stellen (Code,
+Eine Quelle nennt eine Entitaet beim Titel oder Alias, ohne irgendwo auf sie zu
+verlinken. Je Entitaet wird die erste freie Erwaehnung zum Wikilink. Lint L1
+zaehlt mit vorschau() genau diese Stellen. Geschuetzte Stellen (Code,
 Zitate, Links, Kommentare, Pfade, Domains, Hashtags, Frontmatter) bleiben
 unberuehrt. Nur Python-Standardbibliothek.
 
@@ -649,6 +649,23 @@ def _link_and_record(v, rel, state, sperre_pfad, dry_run):
     return True, changes, None
 
 
+def quellen(v):
+    """Alle Quellnotizen fuer `link --alle` und vorschau, in Vault-Reihenfolge; einzige Stelle der Auswahl."""
+    return [rel for rel in v.texts if is_source(rel)]
+
+
+def vorschau(v):
+    """Was `link --alle --dry-run` setzen wuerde: [{"note", "entity", "name", "line", "link"}], in der
+    Reihenfolge von cmd_link. Liest die Sperrliste, schreibt nichts. Lint L1 zaehlt damit, damit beide
+    dieselbe Regel haben und sie nur hier steht."""
+    state = sperre_load()
+    out = []
+    for rel in quellen(v):
+        _ok, changes, _f = link_and_record(v, rel, state, None, True)
+        out += [{"note": rel, **c} for c in changes]
+    return out
+
+
 # --- Kandidaten (Schritt 2) ---
 _CAP = r"[A-ZÄÖÜ][\w&-]*"
 SUFFIX = r"(?:GmbH|AG|UG|KG|SE|e\.V\.|Inc\.|Ltd\.)"
@@ -728,6 +745,7 @@ def cmd_kandidaten(a):
     if not os.path.isdir(vault):
         print("Vault nicht gefunden: %s" % vault, file=sys.stderr)
         return 2
+    vl.platzhalter_laden(vault, vl.icloud_frist())
     v = load_vault(vault)
     code, nur = 0, None
     if a.notiz:
@@ -773,10 +791,13 @@ def cmd_link(a):
     if bool(a.notes) == bool(a.alle):
         print("Entweder NOTIZ... oder --alle angeben.", file=sys.stderr)
         return 2
+    if a.alle:
+        # ASSUMPTION: Nur bei --alle vorab laden; einzelne Notizen kommen vom Hook mit 15 s Frist.
+        vl.platzhalter_laden(vault, vl.icloud_frist())
     v = load_vault(vault)
     code = 0
     if a.alle:
-        rels = [r for r in v.texts if is_source(r)]
+        rels = quellen(v)
     else:
         rels = []
         for n in a.notes:
@@ -842,6 +863,7 @@ def main(argv=None):
     if a.cmd == "index":
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import nachbarn  # erst hier: nachbarn importiert verknuepfen
+        vl.platzhalter_laden(a.vault, vl.icloud_frist())  # qmd liest den ganzen Vault
         return nachbarn.cmd_index(a)
     if a.cmd == "nachbarn":
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # python3 -I kennt das Skriptverzeichnis nicht

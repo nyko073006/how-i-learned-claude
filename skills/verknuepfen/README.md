@@ -16,7 +16,8 @@ mkdir -p ~/.claude/skills
 test -e ~/.claude/skills/verknuepfen && echo "verknuepfen existiert schon, nichts kopiert" || cp -R how-i-learned-claude/skills/verknuepfen ~/.claude/skills/
 ```
 
-Voraussetzung: Python 3 (nur Standardbibliothek), der Skill `lint` unter `~/.claude/skills/lint` (liefert `vault_lint.py`). Optional fuer `nachbarn` und `index`: qmd und Node (siehe Schritt 4 unten); die uebrigen Befehle laufen ohne.
+Voraussetzung: Python 3 (nur Standardbibliothek), der Skill `lint` ab 1.9.0 unter `~/.claude/skills/lint` (liefert `vault_lint.py`; aeltere Fassungen kennen
+`platzhalter_laden` nicht). Optional fuer `nachbarn` und `index`: qmd und Node (siehe Schritt 4 unten); die uebrigen Befehle laufen ohne.
 
 Vault und Dienstordner stehen in `~/.config/claude-skills/einstellungen.json` (Pfad per Env `CLAUDE_SKILLS_EINSTELLUNGEN`
 ueberschreibbar), dieselbe Datei wie beim Skill `lint`:
@@ -65,6 +66,10 @@ python3 -I ~/.claude/skills/verknuepfen/scripts/verknuepfen.py nachbarn [--vault
 | `--min N` | mindestens N verschiedene Notizen (`kandidaten`, Vorgabe 2) |
 | `--notiz NOTIZ...` | nur Kandidaten, die in diesen Notizen vorkommen; Zaehlung bleibt vault-weit (`kandidaten`) |
 | `--json DATEI` | Ergebnis als JSON; bei `link` mit `not_written`, bei `kandidaten` mit `alle_notizen`, bei `nachbarn` mit `nachbarn` und `uebersprungen` |
+
+`link --alle`, `kandidaten` und `index` laden vor dem Lesen iCloud-Platzhalter (macOS, `brctl download` je Datei,
+hoechstens `icloud_frist` Sekunden aus `einstellungen.json`, Vorgabe 600, `0` = aus). Lint L1 zaehlt seit lint 1.9.0
+mit `vorschau()` genau die Stellen, die `link --alle` setzen wuerde.
 
 ## Ablauf
 

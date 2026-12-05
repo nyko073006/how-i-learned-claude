@@ -250,14 +250,20 @@ class Link(Basis):
                          {KAPPA, RHO})
 
     # --- Zusammenspiel mit Lint ---
-    def test_lint_l1_danach_nur_geschuetzte_funde(self):
+    def test_lint_l1_danach_leer_gesamt_nur_geschuetzte_funde(self):
+        # L1 zaehlt mit vorschau genau, was link setzt; L1_gesamt ist die alte Zaehlung jeder Erwaehnung.
         d = self.kopie("link")
         heute = datetime.date(2026, 11, 16)
-        vorher = vl.analyse(d, heute)["graph"]["L1"]
+        g = vl.analyse(d, heute)["graph"]
+        vorher = g["L1_gesamt"]
+        self.assertEqual(g["L1_regel"], "verknuepfen")
+        self.assertEqual(len(g["L1"]), 5)
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             self.assertEqual(vk.main(["link", "--vault", d, "--alle"]), 0)
-        nachher = vl.analyse(d, heute)["graph"]["L1"]
+        g = vl.analyse(d, heute)["graph"]
+        self.assertEqual(g["L1"], [])
+        nachher = g["L1_gesamt"]
         self.assertEqual(len(vorher), 12)
         # Codeblock: eingerueckter Code; Geschuetzt: Zitat, Kommentar, Hashtag, Pfad; Netz: Domain, HTML-Kommentar
         self.assertEqual(sorted((vl.stem(f["note"]), vl.stem(f["entity"])) for f in nachher), [
@@ -1111,6 +1117,94 @@ class VaultAusEinstellungen(Basis):
         self.assertEqual(nb.VORGABEN["graph"]["max_nachbarn"], 5)
         self.assertEqual(nb.VORGABEN["graph"]["qmd_frist"], 30)
         self.assertIsNone(nb.VORGABEN["graph"]["schwelle"])
+
+
+class Vorschau(Basis):
+    """vorschau: genau das, was `link --alle --dry-run` setzen wuerde; Zaehler fuer Lint L1."""
+    ZWEI = NB + "Zwei.md"
+    DREI = NB + "Drei.md"
+    INHALT = FM + "# Kappa\n\nKappa hier, Kappa da.\n"
+
+    def vault(self):
+        d = self.bau({
+            NOTIZ: self.INHALT,                                   # Ueberschrift geschuetzt, erste freie Stelle Z.6
+            self.ZWEI: FM + "> Rho GmbH im Zitat\n",              # nur geschuetzte Stelle: kein Fund
+            self.DREI: FM + "Kappa und Rho GmbH.\n",              # Kappa hier gesperrt: nur Rho
+            "00 Kontext/Claude.MD/Alt.md": FM + "Kappa\n",        # keine Quelle
+            "CLAUDE.md": FM + "Kappa\n",                          # Wurzel-Systemdatei: keine Quelle
+        })
+        with open(os.environ["AUTO_LINK_SPERRE"], "w", encoding="utf-8") as fh:
+            json.dump({"version": 1, "notes": {self.DREI: {"gesetzt": [], "gesperrt": [KAPPA]}}}, fh)
+        return d
+
+    def test_vorschau_meldet_nur_setzbare_stellen(self):
+        got = [(c["note"], c["entity"], c["line"], c["link"]) for c in vk.vorschau(vk.load_vault(self.vault()))]
+        self.assertEqual(got, [(self.DREI, RHO, 4, "[[Rho GmbH]]"), (NOTIZ, KAPPA, 6, "[[Kappa]]")])
+
+    def test_vorschau_gleich_trockenlauf_der_cli(self):
+        d = self.vault()
+        js = os.path.join(self.tmp(), "out.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(vk.main(["link", "--vault", d, "--dry-run", "--json", js, "--alle"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            erwartet = json.load(fh)["changes"]
+        self.assertTrue(erwartet)
+        self.assertEqual(vk.vorschau(vk.load_vault(d)), erwartet)
+
+    def test_vorschau_und_cli_waehlen_quellen_an_einer_stelle(self):
+        # Doppelzaehler vermeiden: aendert jemand die Auswahl der Quellen, aendert sie sich fuer beide
+        d = self.vault()
+        js = os.path.join(self.tmp(), "out.json")
+        with mock.patch.object(vk, "quellen", return_value=[self.DREI], create=True):
+            got = vk.vorschau(vk.load_vault(d))
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(vk.main(["link", "--vault", d, "--dry-run", "--json", js, "--alle"]), 0)
+        with open(js, encoding="utf-8") as fh:
+            cli = json.load(fh)["changes"]
+        self.assertEqual(({c["note"] for c in got}, {c["note"] for c in cli}), ({self.DREI}, {self.DREI}))
+
+    def test_vorschau_schreibt_nichts(self):
+        d = self.vault()
+        pfad = os.environ["AUTO_LINK_SPERRE"]
+        with open(pfad, encoding="utf-8") as fh:
+            sperre = fh.read()
+        self.assertTrue(vk.vorschau(vk.load_vault(d)))
+        with open(pfad, encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), sperre)
+        with open(os.path.join(d, NOTIZ), encoding="utf-8") as fh:
+            self.assertEqual(fh.read(), self.INHALT)
+
+
+class IcloudPlatzhalter(Basis):
+    """link --alle, kandidaten und index laden iCloud-Platzhalter vor dem Lesen (vault_lint.platzhalter_laden,
+    Frist aus icloud_frist); link NOTIZ nicht, weil der Hook dafuer nur 15 s hat."""
+
+    def folge(self, cmd, *args):
+        d = self.bau({NOTIZ: FM + "Kappa\n"})
+        folge, lesen = [], vk.load_vault
+        with mit_einstellungen(icloud_frist=9), \
+                mock.patch.object(vk.vl, "platzhalter_laden", side_effect=lambda *a: folge.append(("laden",) + a)), \
+                mock.patch.object(vk, "load_vault", side_effect=lambda *a: folge.append(("lesen",)) or lesen(*a)), \
+                mock.patch.object(nb, "cmd_index", side_effect=lambda a: folge.append(("index",)) or 0), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(vk.main([cmd, "--vault", d, *args]), 0)
+        return folge, d
+
+    def test_link_alle_laedt_vorab(self):
+        folge, d = self.folge("link", "--dry-run", "--alle")
+        self.assertEqual(folge, [("laden", d, 9), ("lesen",)])
+
+    def test_kandidaten_laedt_vorab(self):
+        folge, d = self.folge("kandidaten")
+        self.assertEqual(folge, [("laden", d, 9), ("lesen",)])
+
+    def test_index_laedt_vorab(self):
+        folge, d = self.folge("index")
+        self.assertEqual(folge, [("laden", d, 9), ("index",)])
+
+    def test_link_einzelne_notiz_laedt_nicht(self):
+        folge, _d = self.folge("link", "--dry-run", NOTIZ)
+        self.assertEqual(folge, [("lesen",)])
 
 
 if __name__ == "__main__":
