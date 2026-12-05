@@ -528,6 +528,7 @@ def cmd_nachbarn(a):
     if not os.path.isdir(vault):
         print("Vault nicht gefunden: %s" % vault, file=sys.stderr)
         return 2
+    vk.vl.platzhalter_laden(vault, vk.vl.icloud_frist())
     v = vk.load_vault(vault)
     rel = vk._rel(v, a.note)
     if rel is None:

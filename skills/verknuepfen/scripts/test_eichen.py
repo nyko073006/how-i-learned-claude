@@ -449,6 +449,35 @@ class Cli(MitVault):
         self.assertIn("nicht gebaut", r.stderr)
 
 
+class IcloudVorab(MitVault):
+    """eichen laedt iCloud-Platzhalter vor dem Lesen des Vaults."""
+
+    def folge(self, vault, paarliste):
+        folge, lesen = [], vk.load_vault
+        with mock.patch.object(vk.vl, "icloud_frist", return_value=9), \
+                mock.patch.object(vk.vl, "platzhalter_laden", side_effect=lambda *a: folge.append(("laden",) + a)), \
+                mock.patch.object(vk, "load_vault", side_effect=lambda *a: folge.append(("lesen",)) or lesen(*a)), \
+                mock.patch.object(nb, "qmd_runner", self.fake()), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            eichen.main(["--vault", vault, paarliste])
+        return folge
+
+    def liste(self):
+        p = os.path.join(self.tmp(), "Eichpaare.md")
+        with open(p, "w", encoding="utf-8") as fh:
+            fh.write(PAARE_GUT)
+        return p
+
+    def test_laedt_vor_dem_lesen_mit_frist(self):
+        self.assertEqual(self.folge(self.root, self.liste()), [("laden", self.root, 9), ("lesen",)])
+
+    def test_fehlender_vault_laedt_nicht(self):
+        self.assertEqual(self.folge(os.path.join(self.tmp(), "fehlt"), self.liste()), [])
+
+    def test_fehlende_paarliste_laedt_nicht(self):
+        self.assertEqual(self.folge(self.root, os.path.join(self.tmp(), "fehlt.md")), [])
+
+
 class Kopplung(MitVault):
     """eichen.py und nachbarn() teilen Schwellenregel und YAML-Pruefung (je eine Funktion in nachbarn.py)."""
 

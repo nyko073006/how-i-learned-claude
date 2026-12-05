@@ -67,7 +67,7 @@ python3 -I ~/.claude/skills/verknuepfen/scripts/verknuepfen.py nachbarn [--vault
 | `--notiz NOTIZ...` | nur Kandidaten, die in diesen Notizen vorkommen; Zaehlung bleibt vault-weit (`kandidaten`) |
 | `--json DATEI` | Ergebnis als JSON; bei `link` mit `not_written`, bei `kandidaten` mit `alle_notizen`, bei `nachbarn` mit `nachbarn` und `uebersprungen` |
 
-`link --alle`, `kandidaten` und `index` laden vor dem Lesen iCloud-Platzhalter (macOS, `brctl download` je Datei,
+`link --alle`, `kandidaten`, `index`, `nachbarn NOTIZ` und `eichen.py` laden vor dem Lesen iCloud-Platzhalter (macOS, `brctl download` je Datei,
 hoechstens `icloud_frist` Sekunden aus `einstellungen.json`, Vorgabe 600, `0` = aus). Lint L1 zaehlt seit lint 1.9.0
 mit `vorschau()` genau die Stellen, die `link --alle` setzen wuerde.
 

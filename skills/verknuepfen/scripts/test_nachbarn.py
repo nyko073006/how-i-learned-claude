@@ -902,6 +902,26 @@ class Cli(Basis):
         self.assertEqual(code, 1)
 
 
+class IcloudVorab(Basis):
+    """nachbarn laedt iCloud-Platzhalter vor dem Lesen des Vaults (wie test_verknuepfen.IcloudPlatzhalter)."""
+
+    def folge(self, vault):
+        folge, lesen = [], vk.load_vault
+        with mock.patch.object(vk.vl, "icloud_frist", return_value=9), \
+                mock.patch.object(vk.vl, "platzhalter_laden", side_effect=lambda *a: folge.append(("laden",) + a)), \
+                mock.patch.object(vk, "load_vault", side_effect=lambda *a: folge.append(("lesen",)) or lesen(*a)), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            vk.main(["nachbarn", "--vault", vault, AUS])
+        return folge
+
+    def test_laedt_vor_dem_lesen_mit_frist(self):
+        d = self.bau({AUS: FM + "Kappa.\n"})
+        self.assertEqual(self.folge(d), [("laden", d, 9), ("lesen",)])
+
+    def test_fehlender_vault_laedt_nicht(self):
+        self.assertEqual(self.folge(os.path.join(self.tmp(), "fehlt")), [])
+
+
 class Index(Basis):
     """verknuepfen.py index mit gefaktem qmd (nb.qmd_aufruf); Pfade nur in Wegwerf-Ordnern."""
 

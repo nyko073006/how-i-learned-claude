@@ -5,7 +5,7 @@ description: >
   on first mentions and proposes new entities and relations.
   Use when the user says "verknuepfen", "link the note", "link entities", "knowledge graph", "new entities",
   "candidates", "interlink", after writing a vault note, and at session end before the daily note.
-version: 1.3.0
+version: 1.4.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -167,9 +167,9 @@ with exit 1 and leaves it untouched; choose another `graph.qmd_index` or back th
   comments, reference links, footnotes, `00 Kontext/Claude.MD/`, root system files) and deliberately does not fix
   (blocked entities, links with an alias in table rows). Changing the link rule changes Lint L1 too; the test
   `test_lint_l1_danach_leer_gesamt_nur_geschuetzte_funde` keeps both in step.
-- iCloud placeholders: `link --alle`, `kandidaten` and `index` first fetch every note whose content lives only in iCloud
+- iCloud placeholders: `link --alle`, `kandidaten`, `index`, `nachbarn NOTE` and `eichen.py` first fetch every note whose content lives only in iCloud
   (`vault_lint.platzhalter_laden`: `brctl download` per file, wait at most `icloud_frist` seconds, default 600, `0` =
-  off; files `brctl` rejects, e.g. in Google Drive, are not waited for; report on stderr). `link NOTE...` does not preload, because the hook has only 15 s.
+  off; files `brctl` rejects, e.g. in Google Drive, are not waited for; if `brctl` says "outside of any CloudDocs app library", the vault is not in iCloud and preloading stops; report on stderr). `link NOTE...` does not preload, because the hook has only 15 s.
 - The hook `~/.claude/hooks/auto-link-entities.py` is active only after the swap. The old `auto-link-notes.py` keeps
   running until then. The user approves the swap; in `~/.claude/settings.json` under `hooks.PostToolUse`
   (matcher `Write|Edit`) the command is replaced by:

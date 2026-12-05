@@ -155,6 +155,7 @@ def main(argv=None):
         return 1
     for w in warnungen:
         print(w, file=sys.stderr)
+    vk.vl.platzhalter_laden(vault, vk.vl.icloud_frist())
     v = vk.load_vault(vault)
     muster = g.get("ausschluss", [])
     werte = []
