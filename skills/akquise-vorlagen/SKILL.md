@@ -2,14 +2,14 @@
 name: akquise-vorlagen
 description: >
   Fertige Bauplaene fuer B2B-Akquise und Kundenstart: Demo fuer genau diesen Betrieb als Aufhaenger
-  des Erstkontakts (Bauweg je Lead, Kanal nach UWG), Kaltmail (Aufbau Zeile fuer Zeile, drei
+  des Erstkontakts (Bauweg je Lead, Kanal nach UWG, Brief plus Nachfassanruf), Kaltmail (Aufbau Zeile fuer Zeile, drei
   Einstiege), LinkedIn-Post pruefen und bauen, taegliche Kommentar-Routine statt Posten,
   Verkaufsgespraech (Demo vorher, schweigen nach dem Preis), Onboarding in der ersten Stunde nach der
   Zusage und ein Quiz-Funnel nach Kaeufertypen aus dem CRM. Nutzen bei "Kaltakquise", "cold email",
   "schreib eine Akquise-Mail", "LinkedIn-Post", "LinkedIn Strategie", "wie kommentiere ich",
   "Kunde hat zugesagt, was jetzt", "Onboarding", "Verkaufsgespraech", "Funnel", "Quiz",
-  "Erstkontakt", "Neukunden gewinnen", "Demo vorab bauen", "Probescan", "Leads ansprechen".
-version: 1.2.2
+  "Erstkontakt", "nachfassen", "Nachfassanruf", "Neukunden gewinnen", "Demo vorab bauen", "Probescan", "Leads ansprechen".
+version: 1.3.0
 user-invocable: true
 ---
 
@@ -68,7 +68,7 @@ Gespraech oder in einem Austausch, den der Betrieb begonnen hat, nie als erste D
 eine Bitte um Einwilligung per E-Mail oder DM werten Gerichte als Werbung.
 
 Bauweg je Lead, damit es fuer viele Betriebe geht:
-1. **Liste als CSV:** Firma, Domain, Ansprechpartner, Quelle, Kanal, Status. Firmen von Hand oder aus
+1. **Liste als CSV:** Firma, Domain, Ansprechpartner, Quelle, Kanal, Bedarf, Status. Firmen von Hand oder aus
    Quellen mit erlaubter Nutzung sammeln; Google Maps nicht automatisiert abgreifen
    (Nutzungsbedingungen). Personendaten nur, soweit fuer die Ansprache noetig (DSGVO).
 2. **Ein fester Prompt je Domain**, als eigene Datei im Projekt: Website des Betriebs lesen, daraus
@@ -81,6 +81,19 @@ Bauweg je Lead, damit es fuer viele Betriebe geht:
    Referenz nutzen. Nach Absage oder 30 Tagen ohne Antwort loeschen.
 5. **Nachricht oder Brief:** Zeile 1 ueber den Betrieb, Zeile 2 die Demo mit einem Satz, was sie zeigt,
    Zeile 3 Interesse erfragen ("Waere das fuer Sie interessant?"). Link statt Anhang.
+6. **Nachfassanruf nach dem Brief**, fuenf bis zehn Werktage spaeter, nur wenn die mutmassliche
+   Einwilligung traegt (siehe Recht DE). Der Brief allein begruendet sie nicht. Sie haengt am konkreten
+   Bedarf des Betriebs, und genau den belegen die Befunde der Demo:
+   - **Bedarf vorher festhalten:** In der CSV die Spalte `Bedarf` mit dem konkreten Befund und seiner
+     Fundstelle fuellen, etwa "keine mobile Ansicht, Startseite". Leer heisst: nicht anrufen.
+   - **Nur die Firmennummer** aus Impressum oder Website waehlen. Nie Handynummern aus gekauften Listen,
+     daran haengen die meisten Abmahnungen.
+   - **Ablauf:** Eine Zeile Bezug ("Ich hatte Ihnen letzte Woche einen Entwurf fuer [Firma] geschickt"),
+     dann der Befund als Frage ("Ist [Befund] bei Ihnen gerade ein Thema?"). Ziel ist ein Termin vor
+     Ort oder per Video, kein Abschluss am Telefon. Dabei zuhoeren und nicht pitchen.
+   - **Nein ist endgueltig:** In der CSV `Status: kein Kontakt` setzen und den Entwurf loeschen. Kein
+     zweiter Anruf, keine Mail hinterher.
+   - **Zaehlen:** Gefuehrte Gespraeche und vereinbarte Termine, nicht Anrufversuche.
 
 Aufwand vorher rechnen: Leads je Abschluss mal Minuten je Demo (Bauen plus Ansehen). Einziger Richtwert
 aus den Reels, US-Kaltanruf und Eigenangabe: ueber 100 Anrufe, 3 Termine, 1 Abschluss. Mit eigenen Werten
@@ -181,4 +194,6 @@ was nur der Nutzer weiss (Zahlen, Namen, Fallbeispiele). Nie Zahlen oder Kundenn
 Reel-Notiz [[2026-10-30 Reel-Sammlung 134 Reels zu Skills]]; Vorgaenger
 [[2026-08-15 Akquise-Lehren aus einem Jahr KI-Agentur]]; Themenseite [[Vertrieb und Positionierung]].
 Abschnitt 1 und die Gespraechskniffe: Reel-Sammlung vom 18.11.2026 (sechs Reels zur Demo vorab,
-zwei zum Gespraech); Recht DE: Urteile oben, juengstes 11/2025.
+zwei zum Gespraech); Recht DE: Urteile oben, juengstes 11/2025. Nachfassanruf (Abschnitt 1, Schritt 6):
+Praxisberichte im Thread r/selbststaendig "Wie soll man in Deutschland eigentlich aktiv neue
+B2B-Kunden gewinnen?" vom 22.08.2026 (Brief plus Anruf, Firmennummer statt Handy, Termin vor Ort).

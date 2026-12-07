@@ -21,7 +21,7 @@ Ordner nach `~/.claude/skills/akquise-vorlagen/` kopieren (Befehle im Abschnitt 
 ## Umfang
 
 - Recht DE: Mail, Direktnachricht, Anruf, Brief nach § 7 UWG
-- Demo vorab (Website, Chatbot, Probeanruf, Kurzanalyse), Bauweg je Lead aus CSV und festem Prompt je Domain
+- Demo vorab (Website, Chatbot, Probeanruf, Kurzanalyse), Bauweg je Lead aus CSV und festem Prompt je Domain, Brief plus Nachfassanruf auf die Firmennummer bei belegtem Bedarf
 - Kaltmail (Aufbau, drei Einstiege)
 - LinkedIn-Post (Vier-Kriterien-Pruefung, fuenf Themenarten)
 - Kommentar-Routine (3 Listen x 25)
