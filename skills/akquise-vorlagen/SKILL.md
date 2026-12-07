@@ -2,14 +2,14 @@
 name: akquise-vorlagen
 description: >
   Fertige Bauplaene fuer B2B-Akquise und Kundenstart: Demo fuer genau diesen Betrieb als Aufhaenger
-  des Erstkontakts (Bauweg je Lead, Kanal nach UWG, Brief plus Nachfassanruf), Kaltmail (Aufbau Zeile fuer Zeile, drei
+  des Erstkontakts (Bauweg je Lead, Kanal nach UWG-Risiko: Anruf, Brief, Mail), Kaltmail (Aufbau Zeile fuer Zeile, drei
   Einstiege), LinkedIn-Post pruefen und bauen, taegliche Kommentar-Routine statt Posten,
   Verkaufsgespraech (Demo vorher, schweigen nach dem Preis), Onboarding in der ersten Stunde nach der
   Zusage und ein Quiz-Funnel nach Kaeufertypen aus dem CRM. Nutzen bei "Kaltakquise", "cold email",
   "schreib eine Akquise-Mail", "LinkedIn-Post", "LinkedIn Strategie", "wie kommentiere ich",
   "Kunde hat zugesagt, was jetzt", "Onboarding", "Verkaufsgespraech", "Funnel", "Quiz",
-  "Erstkontakt", "nachfassen", "Nachfassanruf", "Neukunden gewinnen", "Demo vorab bauen", "Probescan", "Leads ansprechen".
-version: 1.3.0
+  "Erstkontakt", "Kaltanruf", "cold call", "Abmahnung", "nachfassen", "Nachfassanruf", "Neukunden gewinnen", "Demo vorab bauen", "Probescan", "Leads ansprechen".
+version: 1.4.0
 user-invocable: true
 ---
 
@@ -33,19 +33,27 @@ fuer andere Projekte Zielgruppe beim Nutzer erfragen.
 Preise, Kanalwahl und Netzwerken: ein Finanz-/Steuer-Agent, falls eingerichtet, sonst der Nutzer. Dieser Skill liefert Texte und Ablaeufe, keine
 Strategie. **Nichts wird gesendet oder gepostet**; Ergebnis ist ein Entwurf.
 
-## Recht DE, gilt fuer Abschnitt 1 und 2
+## Recht DE: Risiko je Kanal, gilt fuer Abschnitt 1 und 2
 
-Nach § 7 UWG, juengstes Urteil 11/2025, keine Rechtsberatung:
-- **E-Mail und Direktnachrichten** in sozialen Netzwerken (LinkedIn, Xing, Instagram, WhatsApp) gelten
-  als elektronische Post (OLG Nuernberg 3 U 724/18, Hinweis am Rande). Werbung darueber braucht die
-  vorherige ausdrueckliche Einwilligung, auch bei Unternehmen (fuer Werbung im Postfach: BGH I ZR 25/19).
-  Eine Vernetzung oder ein Like ist keine Einwilligung (AG Duesseldorf 23 C 120/25 vom 20.11.2025).
-- **Anruf bei Unternehmen** nur bei mutmasslicher Einwilligung, also konkretem, erkennbarem Bedarf
-  des Betriebs. Blosse Branchenzugehoerigkeit reicht nicht.
-- **Brief** ist zulaessig, solange der Empfaenger nicht widersprochen hat.
-- **Warmer Kontakt:** Hat der Empfaenger selbst angefragt, um etwas gebeten oder im Gespraech zugestimmt
-  ("schicken Sie mir das gern"), ist die Nachricht keine unverlangte Werbung. Zustimmung festhalten.
-Bei Zweifel rechtlichen Rat holen; der Skill entscheidet das nicht.
+Der Skill verbietet keinen Kanal, er nennt das Risiko. Die Entscheidung im Einzelfall trifft der Nutzer.
+Nach § 7 UWG, Stand 12/2026, keine Rechtsberatung. Belege:
+`<VAULT>/04 Ressourcen/Research/2026-12-07 UWG 7 Kaltmail Risiko.md`.
+
+| Kanal | Rechtslage | Was droht realistisch |
+|---|---|---|
+| Brief | zulaessig, solange kein Widerspruch | nichts |
+| Anruf auf die Firmennummer | zulaessig bei mutmasslicher Einwilligung, also konkretem, erkennbarem Bedarf des Betriebs; Branche allein reicht nicht. Ob ein Befund wie ein fehlerhaftes Impressum reicht, ist nicht entschieden | Abmahnung moeglich, aber selten, weil kein schriftlicher Beleg entsteht. Kein Bussgeld: § 20 UWG gilt nur fuer Anrufe bei Verbrauchern |
+| Kalt-E-Mail, LinkedIn-/Xing-/Instagram-DM, Kontaktformular | braucht vorherige ausdrueckliche Einwilligung, auch bei Firmen. Vernetzung oder Like ist keine (AG Duesseldorf 23 C 120/25: IT-Sicherheitsanbieter, Kaltmail zu "Cyber-Sicherheit", verurteilt). Hinweis auf einen Fehler plus Angebot ist Werbung (BGH VI ZR 225/17), eine Bitte um Einwilligung per Mail auch | je Fall rund 450 bis 500 Euro gegnerische Anwaltskosten (Gegenstandswert 3.500 Euro, AG Duesseldorf 2025, AG Langenfeld 2025) plus Unterlassungserklaerung; erst ein Wiederholungsfall beim selben Empfaenger wird teuer (Vertragsstrafe) |
+| Warmer Kontakt | keine unverlangte Werbung, wenn der Empfaenger angefragt, um etwas gebeten oder zugestimmt hat ("schicken Sie mir das gern"); Zustimmung festhalten | nichts |
+
+Wer realistisch abmahnt: genervte Empfaenger mit Hausanwalt, Kanzleien als Empfaenger, Mitbewerber aus
+derselben Branche (bei IT-Sicherheit naheliegend). Was das Risiko hebt: Masse, gekaufte Listen,
+Handynummern, Wiederholung nach einem Nein. Eigener Haken: Wer Rechtssicherheit fuer Impressum und
+IT-Sicherheit verkauft, verliert bei einer UWG-Abmahnung Glaubwuerdigkeit, nicht nur Geld.
+
+Regeln, die immer gelten: Ein Nein oder Widerspruch sperrt den Betrieb fuer jeden Kanal (CSV
+`Status: kein Kontakt`). Keine gekauften Listen, keine Handynummern, keine Serienmails. Kanal und Grund
+je Lead in der CSV festhalten.
 
 ## 1. Demo als Aufhaenger des Erstkontakts
 
@@ -60,12 +68,11 @@ Was vorab gebaut wird, je nach Angebot:
 - **Kurzanalyse oder Probescan**: drei bis fuenf konkrete Befunde zu Website, Kanaelen oder Ablauf des
   Betriebs, jeder mit Fundstelle.
 
-Kanal (siehe Recht DE): Die US-Reels schicken die Demo per Kaltanruf oder Kaltnachricht. In DE die Demo
-per **Brief** mit Kurzlink oder QR-Code schicken, oder sie **nach einem warmen Kontakt** anbieten
-(Kommentar-Routine aus Abschnitt 4, Empfehlung, Messe, Anfrage): "Ich habe mir erlaubt, [Demo] fuer Sie
-zu skizzieren. Darf ich Ihnen den Link schicken?" Erst nach dem Ja den Link senden. Die Frage faellt im
-Gespraech oder in einem Austausch, den der Betrieb begonnen hat, nie als erste Direktnachricht: Auch
-eine Bitte um Einwilligung per E-Mail oder DM werten Gerichte als Werbung.
+Kanal (siehe Recht DE): Vorgabe ist **Anruf auf die Firmennummer** mit dem Befund als Aufhaenger
+(Schritt 6) oder **Brief** mit Kurzlink oder QR-Code, auf Wunsch beides. Im Anruf fragen: "Ich habe mir
+erlaubt, [Demo] fuer Sie zu skizzieren. Darf ich Ihnen den Link schicken?" Nach dem Ja ist die Mail ein
+warmer Kontakt. Kalt-E-Mail oder DM nur, wenn der Nutzer das Risiko aus der Tabelle bewusst waehlt; dann
+je Lead in der CSV `Kanal: Mail (Risiko gewaehlt)` eintragen.
 
 Bauweg je Lead, damit es fuer viele Betriebe geht:
 1. **Liste als CSV:** Firma, Domain, Ansprechpartner, Quelle, Kanal, Bedarf, Status. Firmen von Hand oder aus
@@ -81,15 +88,16 @@ Bauweg je Lead, damit es fuer viele Betriebe geht:
    Referenz nutzen. Nach Absage oder 30 Tagen ohne Antwort loeschen.
 5. **Nachricht oder Brief:** Zeile 1 ueber den Betrieb, Zeile 2 die Demo mit einem Satz, was sie zeigt,
    Zeile 3 Interesse erfragen ("Waere das fuer Sie interessant?"). Link statt Anhang.
-6. **Nachfassanruf nach dem Brief**, fuenf bis zehn Werktage spaeter, nur wenn die mutmassliche
-   Einwilligung traegt (siehe Recht DE). Der Brief allein begruendet sie nicht. Sie haengt am konkreten
-   Bedarf des Betriebs, und genau den belegen die Befunde der Demo:
+6. **Anruf**, direkt als Erstkontakt oder fuenf bis zehn Werktage nach dem Brief. Rechtlich traegt
+   ihn die mutmassliche Einwilligung, und die haengt am konkreten Bedarf des Betriebs. Genau den belegen
+   die Befunde der Demo:
    - **Bedarf vorher festhalten:** In der CSV die Spalte `Bedarf` mit dem konkreten Befund und seiner
-     Fundstelle fuellen, etwa "keine mobile Ansicht, Startseite". Leer heisst: nicht anrufen.
+     Fundstelle fuellen, etwa "keine mobile Ansicht, Startseite". Leer heisst: Anruf ohne Rueckhalt,
+     erst einen Befund suchen.
    - **Nur die Firmennummer** aus Impressum oder Website waehlen. Nie Handynummern aus gekauften Listen,
      daran haengen die meisten Abmahnungen.
-   - **Ablauf:** Eine Zeile Bezug ("Ich hatte Ihnen letzte Woche einen Entwurf fuer [Firma] geschickt"),
-     dann der Befund als Frage ("Ist [Befund] bei Ihnen gerade ein Thema?"). Ziel ist ein Termin vor
+   - **Ablauf:** Eine Zeile Bezug (nach dem Brief: "Ich hatte Ihnen letzte Woche einen Entwurf fuer
+     [Firma] geschickt"; kalt: "Mir ist auf Ihrer Website [Befund] aufgefallen"), dann der Befund als Frage ("Ist [Befund] bei Ihnen gerade ein Thema?"). Ziel ist ein Termin vor
      Ort oder per Video, kein Abschluss am Telefon. Dabei zuhoeren und nicht pitchen.
    - **Nein ist endgueltig:** In der CSV `Status: kein Kontakt` setzen und den Entwurf loeschen. Kein
      zweiter Anruf, keine Mail hinterher.
@@ -101,7 +109,9 @@ nach den ersten 20 Leads ersetzen und in der CSV mitzaehlen.
 
 ## 2. Kaltmail
 
-Nur mit Einwilligung oder nach warmem Kontakt (siehe Recht DE); sonst denselben Aufbau als Brief.
+Ohne Risiko nach warmem Kontakt (etwa nach dem Ja im Anruf) oder als Brief mit demselben Aufbau. Kalt
+nur, wenn der Nutzer das Risiko aus Recht DE bewusst waehlt: einzeln, persoenlich, nie Serie, nie an
+Betriebe mit Nein.
 
 Aufbau, jede Zeile eine Aufgabe:
 1. **Betreff** 2–3 Woerter, klein, mit Vornamen: "frage, tobias".
@@ -194,6 +204,6 @@ was nur der Nutzer weiss (Zahlen, Namen, Fallbeispiele). Nie Zahlen oder Kundenn
 Reel-Notiz [[2026-10-30 Reel-Sammlung 134 Reels zu Skills]]; Vorgaenger
 [[2026-08-15 Akquise-Lehren aus einem Jahr KI-Agentur]]; Themenseite [[Vertrieb und Positionierung]].
 Abschnitt 1 und die Gespraechskniffe: Reel-Sammlung vom 18.11.2026 (sechs Reels zur Demo vorab,
-zwei zum Gespraech); Recht DE: Urteile oben, juengstes 11/2025. Nachfassanruf (Abschnitt 1, Schritt 6):
+zwei zum Gespraech); Recht DE: Codex-Recherche vom 07.12.2026 (Vault-Notiz oben, nachgeprueft: AG Duesseldorf 23 C 120/25 im Volltext). Anruf (Abschnitt 1, Schritt 6):
 Praxisberichte im Thread r/selbststaendig "Wie soll man in Deutschland eigentlich aktiv neue
 B2B-Kunden gewinnen?" vom 22.08.2026 (Brief plus Anruf, Firmennummer statt Handy, Termin vor Ort).

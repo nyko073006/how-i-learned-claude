@@ -20,7 +20,7 @@ Ordner nach `~/.claude/skills/akquise-vorlagen/` kopieren (Befehle im Abschnitt 
 
 ## Umfang
 
-- Recht DE: Mail, Direktnachricht, Anruf, Brief nach § 7 UWG
+- Recht DE nach § 7 UWG als Risikotabelle je Kanal (Brief, Anruf, Mail/DM, warmer Kontakt) mit realistischen Kosten statt Verboten; Vorgabe Anruf auf die Firmennummer oder Brief
 - Demo vorab (Website, Chatbot, Probeanruf, Kurzanalyse), Bauweg je Lead aus CSV und festem Prompt je Domain, Brief plus Nachfassanruf auf die Firmennummer bei belegtem Bedarf
 - Kaltmail (Aufbau, drei Einstiege)
 - LinkedIn-Post (Vier-Kriterien-Pruefung, fuenf Themenarten)
