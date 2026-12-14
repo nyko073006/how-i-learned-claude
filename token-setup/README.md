@@ -23,6 +23,8 @@ Auszug aus "Betriebsregeln Claude Code":
 - **Lead Opus, Sub-Agents Sonnet.** Fable nur auf Zuruf.
 - **Sub-Agents ab zwei unabhängigen Teilen**, oder wenn mehr als vier Dateien zu lesen sind, deren Inhalt der Lead danach nicht selbst braucht. Darunter arbeitet der Lead selbst.
 - **Zweitmeinungen über kostenlose Fremdmodelle** (Gemini über Antigravity, GPT über den Codex-Gratistarif). Das schont das Claude-Kontingent. Nie mit sensiblen Daten.
+- **FCC mit Kimi über NVIDIA** übernimmt seit dem 13.12.2026 die Rolle der dritten Modellfamilie. Es gilt dieselbe Datengrenze wie bei Gemini und GPT: keine sensiblen Daten, keine Secrets.
+- **Lokale Modelle erst mit eigener Hardware**, etwa einem Mac mini, über Ollama oder LM Studio. Der jetzige Mac schafft kein Modell auf Opus-Niveau. Mit eigener Hardware sollen lokale Modelle das prüfen, was wegen der Datengrenze nicht zu OpenAI, Google oder NVIDIA darf.
 
 ## Einstellungen (`~/.claude/settings.json`)
 
