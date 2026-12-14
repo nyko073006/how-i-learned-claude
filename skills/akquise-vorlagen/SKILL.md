@@ -2,14 +2,14 @@
 name: akquise-vorlagen
 description: >
   Fertige Bauplaene fuer B2B-Akquise und Kundenstart: Demo fuer genau diesen Betrieb als Aufhaenger
-  des Erstkontakts (Bauweg je Lead, Kanal nach UWG-Risiko: Anruf, Brief, Mail), Kaltmail (Aufbau Zeile fuer Zeile, drei
+  des Erstkontakts (Mehrwert-Massstab statt Massenware, Nische nach Zahlungsbereitschaft, Glossar je Betrieb, Bauweg je Lead, Kanal nach UWG-Risiko: Anruf, Brief, Mail), Kaltmail (Aufbau Zeile fuer Zeile, drei
   Einstiege), LinkedIn-Post pruefen und bauen, taegliche Kommentar-Routine statt Posten,
   Verkaufsgespraech (Demo vorher, schweigen nach dem Preis), Onboarding in der ersten Stunde nach der
   Zusage und ein Quiz-Funnel nach Kaeufertypen aus dem CRM. Nutzen bei "Kaltakquise", "cold email",
   "schreib eine Akquise-Mail", "LinkedIn-Post", "LinkedIn Strategie", "wie kommentiere ich",
   "Kunde hat zugesagt, was jetzt", "Onboarding", "Verkaufsgespraech", "Funnel", "Quiz",
   "Erstkontakt", "Kaltanruf", "cold call", "Abmahnung", "nachfassen", "Nachfassanruf", "Neukunden gewinnen", "Demo vorab bauen", "Probescan", "Leads ansprechen".
-version: 1.4.0
+version: 1.5.0
 user-invocable: true
 ---
 
@@ -61,6 +61,17 @@ Nicht pitchen, sondern beim ersten Kontakt etwas Fertiges fuer genau diesen Betr
 von fuenf Konten zeigen das unabhaengig voneinander; der Interessent sieht sein eigenes Ergebnis statt
 eines Versprechens.
 
+**Mehrwert-Massstab, vor jedem Lead:** Kontakt nur, wenn die Demo ein konkretes Problem genau dieses
+Betriebs loest oder belegt. Eine austauschbare KI-Seite ohne Bezug zu einem Problem des Betriebs
+ist kein Aufhaenger, sondern Massenware; dann den Lead streichen (CSV `Status: gestrichen, kein Mehrwert`)
+statt die Demo schoenzureden. Pruefsatz:
+"Was hat der Betrieb nach drei Monaten davon, das er ohne uns nicht haette?" Ohne Antwort kein Kontakt.
+
+**Nische und Ort zuerst nach Zahlungsbereitschaft waehlen**, nicht nach Bequemlichkeit: Branchen, in
+denen ein zusaetzlicher Auftrag viel wert ist (Handwerk mit hohen Auftragswerten, Praxen, Kanzleien)
+und die Website messbar Anfragen bringt. Je Nische vorab festhalten: typischer Auftragswert, wie Kunden
+heute anfragen, wer entscheidet. Reel-Empfehlung, Werte selbst belegen, nicht uebernehmen.
+
 Was vorab gebaut wird, je nach Angebot:
 - **Website-Entwurf** fuer einen Betrieb ohne oder mit schwacher Seite.
 - **Demo-Chatbot**, dessen Wissen aus der Website des Betriebs stammt.
@@ -69,7 +80,7 @@ Was vorab gebaut wird, je nach Angebot:
   Betriebs, jeder mit Fundstelle.
 
 Kanal (siehe Recht DE): Vorgabe ist **Anruf auf die Firmennummer** mit dem Befund als Aufhaenger
-(Schritt 6) oder **Brief** mit Kurzlink oder QR-Code, auf Wunsch beides. Im Anruf fragen: "Ich habe mir
+(Schritt 7) oder **Brief** mit Kurzlink oder QR-Code, auf Wunsch beides. Im Anruf fragen: "Ich habe mir
 erlaubt, [Demo] fuer Sie zu skizzieren. Darf ich Ihnen den Link schicken?" Nach dem Ja ist die Mail ein
 warmer Kontakt. Kalt-E-Mail oder DM nur, wenn der Nutzer das Risiko aus der Tabelle bewusst waehlt; dann
 je Lead in der CSV `Kanal: Mail (Risiko gewaehlt)` eintragen.
@@ -78,17 +89,31 @@ Bauweg je Lead, damit es fuer viele Betriebe geht:
 1. **Liste als CSV:** Firma, Domain, Ansprechpartner, Quelle, Kanal, Bedarf, Status. Firmen von Hand oder aus
    Quellen mit erlaubter Nutzung sammeln; Google Maps nicht automatisiert abgreifen
    (Nutzungsbedingungen). Personendaten nur, soweit fuer die Ansprache noetig (DSGVO).
-2. **Ein fester Prompt je Domain**, als eigene Datei im Projekt: Website des Betriebs lesen, daraus
+2. **Glossar des Betriebs vor dem Erstkontakt**, eine Datei je Lead: Leistungen und Fachbegriffe des
+   Betriebs in seinen eigenen Worten, jeweils mit Fundstelle (Seite der Website, Google-Profil,
+   Bewertungen), dazu **hoechstens drei vermutete Probleme**, jedes mit Beleg ("Bewertungen nennen
+   dreimal schlechte Erreichbarkeit"). Vermutung bleibt Vermutung, im Gespraech als Frage stellen. Das
+   staerkste belegte Problem kommt in die CSV-Spalte `Bedarf` (siehe Schritt 7). Ohne belegtes Problem
+   gilt der Mehrwert-Massstab oben: Lead streichen.
+3. **Ein fester Prompt je Domain**, als eigene Datei im Projekt: Website des Betriebs lesen, daraus
    Leistungen, Ort, Ton, Farben und haeufige Kundenfragen ziehen, daraus die Demo bauen (eine HTML-Datei
-   oder ein Agent-Prompt). Der Prompt bleibt fuer alle Leads gleich, nur die Domain wechselt.
-3. **Jede Demo vor dem Versand selbst ansehen.** Ein falscher Ort oder eine falsche Leistung verbrennt
+   oder ein Agent-Prompt). Die Prompt-Vorlage bleibt fuer alle Leads gleich; je Lead wechseln nur
+   die Eingaben Domain und Glossar aus Schritt 2, damit die Demo das belegte Problem adressiert.
+4. **Jede Demo vor dem Versand selbst ansehen.** Ein falscher Ort oder eine falsche Leistung verbrennt
    den Lead. Fehler fliessen in den Prompt zurueck, nicht in Handkorrekturen.
-4. **Kennzeichnen und privat halten:** Sichtbar "Unverbindlicher Entwurf fuer [Firma]". Nur per nicht
+   **Optional ein Bildschirmvideo von hoechstens zwei Minuten** dazu: Demo durchklicken, dabei das
+   belegte Problem und die Loesung zeigen, ohne Pitch. Hypothese aus den Reels, unbelegt: Mit Video antworten
+   mehr Betriebe. Messgroesse ist die eigene Antwortquote in der CSV, mit und ohne Video. Gleiche Regeln wie die Demo:
+   nicht oeffentlich, nach Absage loeschen.
+5. **Kennzeichnen und privat halten:** Sichtbar "Unverbindlicher Entwurf fuer [Firma]". Nur per nicht
    erratbarem Link, `noindex`, nicht oeffentlich verlinkt; Logo und Texte des Betriebs nicht als
    Referenz nutzen. Nach Absage oder 30 Tagen ohne Antwort loeschen.
-5. **Nachricht oder Brief:** Zeile 1 ueber den Betrieb, Zeile 2 die Demo mit einem Satz, was sie zeigt,
-   Zeile 3 Interesse erfragen ("Waere das fuer Sie interessant?"). Link statt Anhang.
-6. **Anruf**, direkt als Erstkontakt oder fuenf bis zehn Werktage nach dem Brief. Rechtlich traegt
+6. **Nachricht oder Brief:** Zeile 1 ueber den Betrieb, Zeile 2 die Demo mit einem Satz, was sie zeigt,
+   Zeile 3 Interesse erfragen ("Waere das fuer Sie interessant?"). Link statt Anhang. Eine reine
+   Ja/Nein-Erstfrage ohne Demo ("Kann ich Ihnen das Video schicken?") folgt demselben Risiko je Kanal
+   wie jede Ansprache (Tabelle Recht DE). Per Mail oder DM ist auch diese Frage Werbung: dort nur bei
+   bewusst gewaehltem Risiko.
+7. **Anruf**, direkt als Erstkontakt oder fuenf bis zehn Werktage nach dem Brief. Rechtlich traegt
    ihn die mutmassliche Einwilligung, und die haengt am konkreten Bedarf des Betriebs. Genau den belegen
    die Befunde der Demo:
    - **Bedarf vorher festhalten:** In der CSV die Spalte `Bedarf` mit dem konkreten Befund und seiner
@@ -204,6 +229,9 @@ was nur der Nutzer weiss (Zahlen, Namen, Fallbeispiele). Nie Zahlen oder Kundenn
 Reel-Notiz [[2026-10-30 Reel-Sammlung 134 Reels zu Skills]]; Vorgaenger
 [[2026-08-15 Akquise-Lehren aus einem Jahr KI-Agentur]]; Themenseite [[Vertrieb und Positionierung]].
 Abschnitt 1 und die Gespraechskniffe: Reel-Sammlung vom 18.11.2026 (sechs Reels zur Demo vorab,
-zwei zum Gespraech); Recht DE: Codex-Recherche vom 07.12.2026 (Vault-Notiz oben, nachgeprueft: AG Duesseldorf 23 C 120/25 im Volltext). Anruf (Abschnitt 1, Schritt 6):
+zwei zum Gespraech); Recht DE: Codex-Recherche vom 07.12.2026 (Vault-Notiz oben, nachgeprueft: AG Duesseldorf 23 C 120/25 im Volltext). Anruf (Abschnitt 1, Schritt 7):
 Praxisberichte im Thread r/selbststaendig "Wie soll man in Deutschland eigentlich aktiv neue
 B2B-Kunden gewinnen?" vom 22.08.2026 (Brief plus Anruf, Firmennummer statt Handy, Termin vor Ort).
+Mehrwert-Massstab, Nische nach Zahlungsbereitschaft, Glossar je Lead, Bildschirmvideo, Ja/Nein-Erstfrage:
+Reel-Notiz [[2026-12-06 Gespeicherte Beitraege 592 Posts Business-Ideen und Skills]] (Reels `DgY5qIlB27t`,
+`DgTGYeagpF8`, `DgiG9xXtVQy`, `DgX5D0KNDZM`); Mehrwert-Massstab: Entscheidung des Nutzers vom 14.12.2026.
