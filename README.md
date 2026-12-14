@@ -21,7 +21,7 @@ Ausgangspunkt am 2026-09-24: Wochenlimit trotz Claude Max 20x regelmaessig geris
 
 ## Skills
 
-Elf Skills fuer Claude Code, gespiegelt aus `~/.claude/skills/`. Jeder Ordner hat `SKILL.md` (Anweisung fuer Claude), `README.md` und meist ein Diagramm.
+Zwoelf Skills fuer Claude Code, gespiegelt aus `~/.claude/skills/`. Jeder Ordner hat `SKILL.md` (Anweisung fuer Claude), `README.md` und meist ein Diagramm.
 
 | Skill | Zweck | Abhaengigkeit |
 |---|---|---|
@@ -31,6 +31,7 @@ Elf Skills fuer Claude Code, gespiegelt aus `~/.claude/skills/`. Jeder Ordner ha
 | `ingest` | Verarbeitet Notizen im Obsidian Vault und vernetzt sie mit dem restlichen Wissen | Vault in der Einstellungsdatei; ergaenzt `lint` |
 | `launch-check` | Prueft eine KI-gebaute Website oder Web-App vor dem Livegang | `curl`, `dig`, `nc` |
 | `lint` | Woechentlicher Gesundheits-Check eines Obsidian-Vaults | Vault in der Einstellungsdatei |
+| `logo-check` | Prueft Logo oder Firmennamen auf ungewollte Formen und Lesarten (DAST, Verdecken im Alltag) | `python3`; fuer Bilder Pillow (venv legt der Skill an) |
 | `reel-ingest` | Verarbeitet Reels (Instagram, YouTube Shorts, TikTok), umsetzen oder nur analysieren | Vault in der Einstellungsdatei; `ffmpeg`/`ffprobe`; Python-Pakete aus `requirements.txt`; Sammelmodus (DMs): `opencli` und `reel_chrome_profil` (`reel_konto`); optional Telegram (Plugin mit Bot) |
 | `reload-verlust` | Prueft nach einem Neuladen von Obsidian, was an Claude-Sitzungen verloren ging | nur macOS; Vault in der Einstellungsdatei (`repo_wurzeln` optional); Cockpit-Statuszeile optional |
 | `skill-creator` | Veroeffentlicht einen Skill ueber alle Ebenen des Skill-Lifecycles | Einstellungsdatei (`skill_repo`, `oeffentlich_repo`, `sperrliste`) |
