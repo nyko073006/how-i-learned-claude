@@ -3,6 +3,9 @@
     python3 -I -m unittest discover -s ~/.claude/skills/verknuepfen/scripts
 """
 import atexit
+import contextlib
+import hashlib
+import io
 import json
 import os
 import shutil
@@ -10,6 +13,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 # Der Hook ist Code unter Test (nur gelesen); sein Pfad zaehlt ab dem Home des angemeldeten Nutzers,
 # nicht ab HOME: andere Testdateien biegen HOME beim Sammeln schon um.
@@ -284,7 +289,8 @@ class Hook(HookBasis):
             fh.write("class vl:\n    vault_vorgabe = staticmethod(lambda: %r)\n    nfc = staticmethod(lambda s: s)\n"
                      % self.vault +
                      "def is_source(rel):\n    return True\n"
-                     "def load_vault(v):\n    raise RuntimeError('kaputt')\n")
+                     "def link_einzeln(*a, **k):\n    raise RuntimeError('kaputt')\n"
+                     "def link_log(*a, **k):\n    raise AssertionError('nie erreicht')\n")
         self.write({NOTIZ: FM + "Kappa.\n"})
         env = dict(os.environ, CLAUDE_SKILLS_EINSTELLUNGEN=self.einst, AUTO_LINK_SPERRE=self.sperre,
                    AUTO_LINK_LOG=self.log, VERKNUEPFEN_DIR=fake)
@@ -455,6 +461,522 @@ class SperreCli(unittest.TestCase):
         self.link("--dry-run")
         self.assertFalse(os.path.exists(self.s))
 
+    # --- Task 4: gesperrter Einzel-Einstieg link_einzeln ---
+    def still(self):
+        return contextlib.redirect_stderr(io.StringIO())
+
+    @contextlib.contextmanager
+    def fremd_gehalten(self):
+        import fcntl
+        fh = open(self.s + ".lock", "a")
+        fcntl.flock(fh, fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fh.close()
+
+    def test_vault_wird_erst_unter_sperre_geladen(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        folge = []
+        lock, laden = vk._sperre_lock, vk.load_vault
+
+        def sperren(*a, **kw):
+            folge.append("sperren")
+            return lock(*a, **kw)
+
+        def lesen(*a, **kw):
+            folge.append("lesen")
+            return laden(*a, **kw)
+
+        with mock.patch.object(vk, "_sperre_lock", sperren), mock.patch.object(vk, "load_vault", lesen):
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(folge[:2], ["sperren", "lesen"])
+        self.assertEqual(erg.status, "geschrieben")
+        self.assertEqual(self.r(NOTIZ), FM + "[[Kappa]].\n")
+
+    def test_cli_laedt_vault_erst_unter_sperre(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        folge = []
+        lock, laden = vk._sperre_lock, vk.load_vault
+
+        def sperren(*a, **kw):
+            folge.append("sperren")
+            return lock(*a, **kw)
+
+        def lesen(*a, **kw):
+            folge.append("lesen")
+            return laden(*a, **kw)
+
+        with mock.patch.object(vk, "_sperre_lock", sperren), mock.patch.object(vk, "load_vault", lesen):
+            self.link()
+        self.assertEqual(folge, ["sperren", "lesen"])
+        self.assertEqual(self.r(NOTIZ), FM + "[[Kappa]].\n")
+
+    def test_link_and_record_laedt_schreibend_unter_sperre_neu(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        v = vk.load_vault(self.v)  # vorab geladen: nur Erwartung
+        folge = []
+        lock, laden = vk._sperre_lock, vk.load_vault
+
+        def sperren(*a, **kw):
+            folge.append("sperren")
+            return lock(*a, **kw)
+
+        def lesen(*a, **kw):
+            folge.append("lesen")
+            return laden(*a, **kw)
+        with mock.patch.object(vk, "_sperre_lock", sperren), mock.patch.object(vk, "load_vault", lesen):
+            ok, ch, fehler = vk.link_and_record(v, NOTIZ, {}, self.s, False)
+        self.assertEqual(folge, ["sperren", "lesen"])
+        self.assertEqual((ok, [c["entity"] for c in ch], fehler), (True, [KAPPA], None))
+        self.assertEqual(self.r(NOTIZ), FM + "[[Kappa]].\n")
+
+    def test_cli_mehrere_notizen_ein_gesperrter_lauf(self):
+        zwei = "03 Bereiche/Notizen/Zwei.md"
+        self.w(NOTIZ, FM + "Kappa.\n")
+        self.w(zwei, FM + "Auch Kappa.\n")
+        lock = vk._sperre_lock
+        with mock.patch.object(vk, "_sperre_lock", side_effect=lock) as sperren, \
+                mock.patch.object(vk, "load_vault", wraps=vk.load_vault) as laden, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(vk.main(["link", "--vault", self.v, NOTIZ, zwei]), 0)
+        self.assertEqual((sperren.call_count, laden.call_count), (1, 1))
+        self.assertEqual(self.r(NOTIZ), FM + "[[Kappa]].\n")
+        self.assertEqual(self.r(zwei), FM + "Auch [[Kappa]].\n")
+        n = vk.sperre_load(self.s)["notes"]
+        self.assertEqual((n[NOTIZ]["gesetzt"], n[zwei]["gesetzt"]), ([KAPPA], [KAPPA]))
+
+    def test_cli_belegte_sperre_laedt_keinen_vault(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"VERKNUEPFEN_SPERRFRIST": "0.1"}), self.fremd_gehalten(), \
+                mock.patch.object(vk, "load_vault") as laden, contextlib.redirect_stderr(err), \
+                contextlib.redirect_stdout(io.StringIO()):
+            code = vk.main(["link", "--vault", self.v, NOTIZ])
+        laden.assert_not_called()
+        self.assertEqual(code, 1)
+        self.assertIn("Sperre belegt", err.getvalue())
+        self.assertEqual(self.r(NOTIZ), FM + "Kappa.\n")
+
+    def test_veraltete_notiz_ohne_neuen_link_speichert_nichts(self):
+        self.w(NOTIZ, FM + "[[Kappa]].\n")
+        vk.sperre_save({"version": 1, "notes": {NOTIZ: {"gesetzt": [KAPPA], "gesperrt": []}}}, self.s)
+        vorher = Path(self.s).read_bytes()
+        self.w(NOTIZ, FM + "Kappa.\n")  # gelesener Text: Link geloescht
+        laden = vk.load_vault
+
+        def lesen(*a, **kw):
+            v = laden(*a, **kw)
+            self.w(NOTIZ, FM + "[[Kappa]].\n")  # vor der Zustandsfreigabe wieder da
+            return v
+        with mock.patch.object(vk, "load_vault", lesen), \
+                mock.patch.object(vk, "sperre_save", wraps=vk.sperre_save) as save, \
+                mock.patch.object(vk, "write_note", wraps=vk.write_note) as schreiben, self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(erg.status, "verworfen")
+        save.assert_not_called()
+        schreiben.assert_not_called()
+        self.assertEqual(Path(self.s).read_bytes(), vorher)
+        self.assertEqual(self.r(NOTIZ), FM + "[[Kappa]].\n")
+        self.assertFalse(erg.gesperrt)
+
+    def test_entfernter_link_ohne_aenderung_wird_gesperrt(self):
+        """Gegenrichtung: bleibt die Notiz aktuell, wird die Entfernung gespeichert und gemeldet."""
+        self.w(NOTIZ, FM + "Kappa.\n")
+        vk.sperre_save({"version": 1, "notes": {NOTIZ: {"gesetzt": [KAPPA], "gesperrt": []}}}, self.s)
+        erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual((erg.status, erg.changes, erg.fehler, erg.hash, erg.gesperrt),
+                         ("unverändert", [], None, None, True))
+        self.assertEqual(vk.sperre_load(self.s)["notes"][NOTIZ], {"gesetzt": [], "gesperrt": [KAPPA]})
+        self.assertEqual(self.r(NOTIZ), FM + "Kappa.\n")
+        erg = vk.link_einzeln(self.v, NOTIZ, self.s)  # zweiter Lauf: nichts Neues
+        self.assertEqual((erg.status, erg.gesperrt), ("unverändert", False))
+
+    def test_konkurrenz_beim_schreiben_speichert_keine_sperre(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        vk.sperre_save({"version": 1, "notes": {"x.md": {"gesetzt": ["a.md"], "gesperrt": []}}}, self.s)
+        vorher = Path(self.s).read_bytes()
+        fremd = FM + "Kappa mit vollstaendigem fremdem Schluss.\n"
+        tauschen = vk._tauschen
+        aufrufe = []
+
+        def konkurrenz(temp, ziel):
+            if not aufrufe:
+                Path(ziel).write_text(fremd, encoding="utf-8")
+            aufrufe.append((temp, ziel))
+            return tauschen(temp, ziel)
+        with mock.patch.object(vk, "_tauschen", konkurrenz), \
+                mock.patch.object(vk, "sperre_save", wraps=vk.sperre_save) as save, self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertTrue(aufrufe)
+        self.assertEqual(erg.status, "verworfen")
+        self.assertTrue(erg.fehler.startswith(vk.GRUND_KONFLIKT), erg.fehler)
+        self.assertEqual(self.r(NOTIZ), fremd)
+        self.assertEqual(Path(self.s).read_bytes(), vorher)
+        save.assert_not_called()
+        self.assertEqual(sorted(os.listdir(self.d)), ["sperre.json", "sperre.json.lock", "vault"])
+
+    def test_erwarteter_stand_abweichend_verwirft_vor_berechnung(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        p = os.path.join(self.v, NOTIZ)
+        alt = vk.lesestand(p)
+        os.utime(p, ns=(alt.mtime_ns, alt.mtime_ns + 2_000_000_000))  # nur mtime anders
+        with mock.patch.object(vk, "link_note", wraps=vk.link_note) as ln, self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s, erwartet=alt)
+        ln.assert_not_called()
+        self.assertEqual((erg.status, erg.fehler), ("verworfen", vk.GRUND_KONFLIKT))
+        self.assertEqual(self.r(NOTIZ), FM + "Kappa.\n")
+        self.assertFalse(os.path.exists(self.s))
+        # Gegenrichtung: passender Stand wird geschrieben
+        erg = vk.link_einzeln(self.v, NOTIZ, self.s, erwartet=vk.lesestand(p))
+        self.assertEqual(erg.status, "geschrieben")
+
+    def test_hash_der_geschriebenen_bytes_mit_crlf(self):
+        p = os.path.join(self.v, NOTIZ)
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as fh:
+            fh.write(b"---\r\ntags: [test]\r\n---\r\nKappa.\r\n")
+        erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        with open(p, "rb") as fh:
+            roh = fh.read()
+        self.assertEqual(roh, b"---\r\ntags: [test]\r\n---\r\n[[Kappa]].\r\n")
+        self.assertEqual(erg.status, "geschrieben")
+        self.assertEqual(erg.hash, hashlib.sha256(roh).hexdigest())
+        self.assertEqual([c["entity"] for c in erg.changes], [KAPPA])
+        self.assertIsNone(erg.fehler)
+        self.assertFalse(erg.gesperrt)
+
+    def test_nur_geschrieben_traegt_hash(self):
+        self.w(NOTIZ, FM + "Nichts zu verlinken.\n")
+        erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual((erg.status, erg.hash), ("unverändert", None))
+        self.assertFalse(os.path.exists(self.s))
+
+    def test_fehlende_notiz(self):
+        erg = vk.link_einzeln(self.v, "03 Bereiche/Notizen/Weg.md", self.s)
+        self.assertEqual(erg.status, "fehlt")
+        self.assertFalse(os.path.exists(self.s))
+
+    def test_ausgeschlossene_notiz_ohne_sperre_und_laden(self):
+        rel = "06 Archiv/alt.md"
+        self.w(rel, FM + "Kappa.\n")
+        with mock.patch.object(vk, "_sperre_lock") as sperren, mock.patch.object(vk, "load_vault") as laden:
+            erg = vk.link_einzeln(self.v, rel, self.s)
+        sperren.assert_not_called()
+        laden.assert_not_called()
+        self.assertEqual(erg.status, "unverändert")
+        self.assertEqual(self.r(rel), FM + "Kappa.\n")
+
+    def test_instabile_und_symlink_notiz_ohne_sperraenderung(self):
+        self.w(NOTIZ, FM + "[[Kappa]] weg.\n")
+        vk.sperre_save({"version": 1, "notes": {NOTIZ: {"gesetzt": [KAPPA], "gesperrt": []}}}, self.s)
+        self.w(NOTIZ, FM + "Kappa weg.\n")  # entfernter Link, aber Stand instabil
+        vorher = Path(self.s).read_bytes()
+        echt = vk.lesestand
+
+        def wackelt(path):
+            if path.endswith("Test.md"):
+                raise vk.StandInstabil("Datei aenderte sich beim Lesen")
+            return echt(path)
+        with mock.patch.object(vk, "lesestand", wackelt), self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(erg.status, "verworfen")
+        self.assertEqual(Path(self.s).read_bytes(), vorher)
+        # symbolischer Link: Fehler, keine Sperraenderung
+        ziel = os.path.join(self.d, "ziel.md")
+        with open(ziel, "w", encoding="utf-8") as fh:
+            fh.write(FM + "Kappa weg.\n")
+        os.unlink(os.path.join(self.v, NOTIZ))
+        os.symlink(ziel, os.path.join(self.v, NOTIZ))
+        with self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(erg.status, "fehler")
+        self.assertEqual(Path(self.s).read_bytes(), vorher)
+
+    def test_belegte_sperre_laedt_keinen_vault(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        with mock.patch.dict(os.environ, {"VERKNUEPFEN_SPERRFRIST": "0.1"}), self.fremd_gehalten(), \
+                mock.patch.object(vk, "load_vault") as laden, self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(erg.status, "fehler")
+        self.assertIn("Sperre belegt", erg.fehler)
+        laden.assert_not_called()
+        self.assertEqual(self.r(NOTIZ), FM + "Kappa.\n")
+
+    def test_zustandsordner_nicht_beschreibbar_bricht_vor_dem_schreiben_ab(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        open(self.s + ".lock", "a").close()  # Lock-Datei existiert, Ordner danach schreibgeschuetzt
+        os.chmod(self.d, 0o555)
+        try:
+            with mock.patch.object(vk, "write_note", wraps=vk.write_note) as schreiben, self.still():
+                erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        finally:
+            os.chmod(self.d, 0o755)
+        schreiben.assert_not_called()
+        self.assertEqual((erg.status, erg.fehler), ("fehler", "Zustandsdatei nicht schreibbar"))
+        self.assertEqual(self.r(NOTIZ), FM + "Kappa.\n")
+        self.assertFalse(os.path.exists(self.s))
+
+    def test_veroeffentlichung_scheitert_notiz_zurueck(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        err = io.StringIO()
+        with mock.patch.object(vk, "_sperre_veroeffentlichen", return_value=False), \
+                contextlib.redirect_stderr(err):
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(erg.status, "fehler")
+        self.assertIn("zurückgesetzt", erg.fehler)
+        self.assertNotIn("nicht zurückgesetzt", erg.fehler)
+        self.assertEqual(self.r(NOTIZ), FM + "Kappa.\n")
+        self.assertFalse(os.path.exists(self.s))
+        self.assertIn("zur", err.getvalue())
+        self.assertEqual(sorted(os.listdir(self.d)), ["sperre.json.lock", "vault"])
+
+    def test_veroeffentlichung_scheitert_fremde_fassung_bleibt(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        fremd = FM + "[[Kappa]]. Danach fremd ergaenzt.\n"
+
+        def scheitert(tmp, pfad):
+            self.w(NOTIZ, fremd)  # nach dem eigenen Schreiben fremd geaendert
+            vk._discard(tmp)
+            return False
+        with mock.patch.object(vk, "_sperre_veroeffentlichen", scheitert), self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(erg.status, "fehler")
+        self.assertIn("nicht zurückgesetzt", erg.fehler)
+        self.assertEqual(self.r(NOTIZ), fremd)
+        self.assertFalse(os.path.exists(self.s))
+
+    # --- Fix-Runde 1 ---
+    def unlesbare_sperre(self):
+        """Sperrdatei mit gesperrtem Kappa fuer NOTIZ und fremdem Eintrag, danach unlesbar (chmod 000)."""
+        vk.sperre_save({"version": 1, "notes": {
+            NOTIZ: {"gesetzt": [], "gesperrt": [KAPPA]},
+            "fremd.md": {"gesetzt": [RHO], "gesperrt": []},
+        }}, self.s)
+        os.chmod(self.s, 0o000)
+        self.addCleanup(os.chmod, self.s, 0o644)
+
+    def test_kaputte_sperre_nicht_strikt_ohne_kopie_und_warnung(self):
+        pfad = Path(self.s)
+        pfad.write_bytes(b"{")
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(vk.sperre_load(pfad), {"version": 1, "notes": {}})
+        self.assertEqual(list(pfad.parent.glob(pfad.name + ".kaputt-*")), [])
+        self.assertEqual(err.getvalue(), "")
+        self.assertEqual(pfad.read_bytes(), b"{")
+
+    def test_kaputte_sperre_strikt_sichert_bytes_und_warnt(self):
+        pfad = Path(self.s)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), mock.patch.object(vk.time, "time_ns", return_value=123):
+            for roh in (b'{"notes":', b'\xff'):
+                pfad.write_bytes(roh)
+                self.assertEqual(vk.sperre_load(pfad, strikt=True), {"version": 1, "notes": {}})
+                self.assertEqual(pfad.read_bytes(), roh)
+        kopien = list(pfad.parent.glob(pfad.name + ".kaputt-*"))
+        self.assertEqual(len(kopien), 2)
+        self.assertEqual({p.read_bytes() for p in kopien}, {b'{"notes":', b'\xff'})
+        self.assertEqual(len(err.getvalue().splitlines()), 2)
+        for p in kopien:
+            self.assertEqual(p.stat().st_mode & 0o777, 0o600)
+            self.assertIn(str(p), err.getvalue())
+        self.assertIn("Warnung", err.getvalue())
+
+    def test_kaputte_sperre_nur_mit_juengster_kopie_vergleichen(self):
+        pfad = Path(self.s)
+        with self.still(), mock.patch.object(vk.time, "time_ns", return_value=123):
+            for roh, anzahl in ((b"\xff", 1), (b"\xff", 1), (b"\xfe", 2),
+                                (b"\xfe", 2), (b"\xff", 3)):
+                pfad.write_bytes(roh)
+                self.assertEqual(vk.sperre_load(pfad, strikt=True), {"version": 1, "notes": {}})
+                self.assertEqual(len(list(pfad.parent.glob(pfad.name + ".kaputt-*"))), anzahl)
+
+    def test_kaputte_sperre_juengste_nach_mtime_ohne_symlinks(self):
+        pfad = Path(self.s)
+        pfad.write_bytes(b"{")
+        alt = Path(self.s + ".kaputt-900")
+        neu = Path(self.s + ".kaputt-100")
+        alt.write_bytes(b"}")
+        neu.write_bytes(b"{")
+        os.utime(alt, (1, 1))
+        os.utime(neu, (2, 2))
+        link = Path(self.s + ".kaputt-999")
+        link.symlink_to(alt)
+        with self.still():
+            vk.sperre_load(self.s, strikt=True)
+            self.assertEqual(set(pfad.parent.glob(pfad.name + ".kaputt-*")), {alt, neu, link})
+            pfad.write_bytes(b"}")
+            vk.sperre_load(self.s, strikt=True)
+            self.assertEqual(len(list(pfad.parent.glob(pfad.name + ".kaputt-*"))), 4)
+
+    def test_kaputte_sperre_ohne_kopie_bricht_ab(self):
+        Path(self.s).write_bytes(b"{")
+        with mock.patch.object(vk.os, "fsync", side_effect=OSError(5, "EIO")):
+            with self.assertRaises(vk.SperreUnlesbar):
+                vk.sperre_load(self.s, strikt=True)
+        self.assertEqual(Path(self.s).read_bytes(), b"{")
+
+    def test_c1_unlesbare_sperrdatei_bricht_schreibende_einstiege_ab(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        self.unlesbare_sperre()
+        with self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual((erg.status, erg.fehler), ("fehler", "Zustandsdatei nicht lesbar"))
+        self.assertEqual(self.r(NOTIZ), FM + "Kappa.\n")
+        neu = "03 Bereiche/Notizen/Neu.md"
+        self.assertFalse(vk.sperre_umbenennen(NOTIZ, neu, self.s))
+        v = vk.load_vault(self.v)
+        with self.still():
+            ok, _ch, fehler = vk.link_and_record(v, NOTIZ, {}, self.s, False)
+        self.assertEqual((ok, fehler), (False, "Zustandsdatei nicht lesbar"))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            code = vk.main(["link", "--vault", self.v, NOTIZ])
+        self.assertEqual(code, 1)
+        self.assertIn("Zustandsdatei nicht lesbar", err.getvalue())
+        self.assertEqual(self.r(NOTIZ), FM + "Kappa.\n")
+        os.chmod(self.s, 0o644)
+        n = vk.sperre_load(self.s)["notes"]
+        self.assertEqual(n[NOTIZ], {"gesetzt": [], "gesperrt": [KAPPA]})
+        self.assertEqual(n["fremd.md"], {"gesetzt": [RHO], "gesperrt": []})
+        self.assertNotIn(neu, n)
+        # Gegenrichtung: lesende Pfade bleiben fehlertolerant, fehlende Datei gilt strikt als leer
+        os.chmod(self.s, 0o000)
+        self.assertEqual(vk.sperre_load(self.s), {"version": 1, "notes": {}})
+        self.assertEqual(vk.sperre_load(os.path.join(self.d, "fehlt.json"), strikt=True),
+                         {"version": 1, "notes": {}})
+
+    def test_c2_fremde_inode_mit_gleichen_bytes_wird_nicht_zurueckgesetzt(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        p = os.path.join(self.v, NOTIZ)
+        ino = {}
+        echt = vk.write_note
+
+        def schreiben(*a, **kw):
+            ok = echt(*a, **kw)
+            if not ino:  # direkt nach dem eigenen Tausch: Obsidian ersetzt mit identischem Text
+                ersatz = p + ".ersatz"
+                with open(p, "rb") as fh, open(ersatz, "wb") as aus:
+                    aus.write(fh.read())
+                os.replace(ersatz, p)
+                ino["fremd"] = os.stat(p).st_ino
+            return ok
+        with mock.patch.object(vk, "write_note", schreiben), \
+                mock.patch.object(vk, "_sperre_veroeffentlichen", return_value=False), self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(erg.status, "fehler")
+        self.assertIn("nicht zurückgesetzt", erg.fehler)
+        self.assertEqual(os.stat(p).st_ino, ino["fremd"])
+        self.assertEqual(self.r(NOTIZ), FM + "[[Kappa]].\n")
+
+    def test_i1_rueckkehr_des_links_waehrend_vorbereitung_wird_erkannt(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        vk.sperre_save({"version": 1, "notes": {NOTIZ: {"gesetzt": [KAPPA], "gesperrt": []}}}, self.s)
+        vorher = Path(self.s).read_bytes()
+        echt = vk._sperre_vorbereiten
+
+        def langsam(*a, **kw):
+            tmp = echt(*a, **kw)
+            self.w(NOTIZ, FM + "[[Kappa]].\n")  # Link kommt waehrend fsync zurueck
+            return tmp
+        with mock.patch.object(vk, "_sperre_vorbereiten", langsam), self.still():
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(erg.status, "verworfen")
+        self.assertFalse(erg.gesperrt)
+        self.assertEqual(Path(self.s).read_bytes(), vorher)
+        self.assertEqual(sorted(os.listdir(self.d)), ["sperre.json", "sperre.json.lock", "vault"])
+
+    def test_i2_konflikt_beim_zuruecksetzen_nennt_sicherungspfad(self):
+        self.w(NOTIZ, FM + "Kappa.\n")
+        echt = vk.write_note
+        aufrufe = []
+        sicherung = os.path.join(self.d, "vault", ".Test.md.abc.verknuepfen-tmp")
+
+        def schreiben(*a, **kw):
+            aufrufe.append(1)
+            if len(aufrufe) == 1:
+                return echt(*a, **kw)
+            raise vk.SchreibKonflikt("%s, weitere Aenderung, Fassung gesichert unter %s"
+                                     % (vk.GRUND_KONFLIKT, sicherung))
+        err = io.StringIO()
+        with mock.patch.object(vk, "write_note", schreiben), \
+                mock.patch.object(vk, "_sperre_veroeffentlichen", return_value=False), \
+                contextlib.redirect_stderr(err):
+            erg = vk.link_einzeln(self.v, NOTIZ, self.s)
+        self.assertEqual(len(aufrufe), 2)
+        self.assertEqual(erg.status, "fehler")
+        self.assertIn("nicht zurückgesetzt", erg.fehler)
+        self.assertIn(sicherung, erg.fehler)
+        self.assertIn(sicherung, err.getvalue())
+
+    def test_link_log_kategorien(self):
+        log = os.path.join(self.d, "link.log")
+        ch = [{"entity": KAPPA, "link": "[[Kappa]]", "line": 4, "name": "Kappa"}]
+        vk.link_log(NOTIZ, vk.LinkErgebnis("geschrieben", ch, None, "ab", False), log)
+        vk.link_log(NOTIZ, vk.LinkErgebnis("unverändert", [], None, None, True), log)
+        vk.link_log(NOTIZ, vk.LinkErgebnis("unverändert", [], None, None, False), log)
+        vk.link_log(NOTIZ, vk.LinkErgebnis("verworfen", [], vk.GRUND_KONFLIKT, None, False), log)
+        vk.link_log(NOTIZ, vk.LinkErgebnis("fehler", [], "nicht geschrieben (PermissionError)", None, False), log)
+        vk.link_log(NOTIZ, vk.LinkErgebnis("fehlt", [], "Notiz nicht im Vault", None, False), log)
+        with open(log, encoding="utf-8") as fh:
+            zeilen = [z.split(" ", 2)[2] for z in fh.read().splitlines()]
+        self.assertEqual(zeilen, [
+            NOTIZ + ": 1 Links ([[Kappa]])",
+            NOTIZ + ": Link von Hand entfernt, gesperrt",
+            "Verworfen %s: %s" % (NOTIZ, vk.GRUND_KONFLIKT),
+            "Fehler %s: nicht geschrieben (PermissionError)" % NOTIZ,
+        ])
+
+    def test_link_log_unter_testsperre_nie_ins_echte_log(self):
+        with mock.patch.dict(os.environ, {"AUTO_LINK_LOG": ""}), \
+                mock.patch("builtins.open", side_effect=AssertionError("geoeffnet")):
+            vk.link_log(NOTIZ, vk.LinkErgebnis("fehler", [], "x", None, False))
+
+    def test_umbenennung_uebertraegt_sperre(self):
+        neu = "03 Bereiche/Notizen/Neu.md"
+        vk.sperre_save({"version": 1, "notes": {
+            NOTIZ: {"gesetzt": [RHO], "gesperrt": [KAPPA]},
+        }}, self.s)
+        self.assertTrue(vk.sperre_umbenennen(NOTIZ, neu, self.s))
+        n = vk.sperre_load(self.s)["notes"]
+        self.assertNotIn(NOTIZ, n)
+        self.assertEqual(n[neu], {"gesetzt": [RHO], "gesperrt": [KAPPA]})
+
+    def test_umbenennung_mit_vorhandenem_ziel(self):
+        neu = "03 Bereiche/Notizen/Neu.md"
+        x, y = ENT + "/X.md", ENT + "/Y.md"
+        vk.sperre_save({"version": 1, "notes": {
+            NOTIZ: {"gesetzt": [RHO, KAPPA], "gesperrt": [x]},
+            neu: {"gesetzt": [KAPPA, y], "gesperrt": [RHO]},
+            "andere.md": {"gesetzt": [x], "gesperrt": []},
+        }}, self.s)
+        self.assertTrue(vk.sperre_umbenennen(NOTIZ, neu, self.s))
+        n = vk.sperre_load(self.s)["notes"]
+        self.assertNotIn(NOTIZ, n)
+        self.assertEqual(n[neu], {"gesetzt": [KAPPA, y], "gesperrt": [RHO, x]})  # gesperrt hat Vorrang
+        self.assertEqual(n["andere.md"], {"gesetzt": [x], "gesperrt": []})
+
+    def test_umbenennung_leerlauf(self):
+        st = {"version": 1, "notes": {NOTIZ: {"gesetzt": [RHO], "gesperrt": []}}}
+        vk.sperre_save(st, self.s)
+        vorher = Path(self.s).read_bytes()
+        self.assertTrue(vk.sperre_umbenennen("03 Bereiche/Notizen/Fehlt.md", "x.md", self.s))
+        self.assertTrue(vk.sperre_umbenennen(NOTIZ, NOTIZ, self.s))
+        self.assertEqual(Path(self.s).read_bytes(), vorher)
+
+    def test_umbenennung_scheitert_ohne_verlust(self):
+        neu = "03 Bereiche/Notizen/Neu.md"
+        st = {"version": 1, "notes": {NOTIZ: {"gesetzt": [RHO], "gesperrt": [KAPPA]}}}
+        vk.sperre_save(st, self.s)
+        vorher = Path(self.s).read_bytes()
+        with mock.patch.dict(os.environ, {"VERKNUEPFEN_SPERRFRIST": "0.1"}), self.fremd_gehalten():
+            self.assertFalse(vk.sperre_umbenennen(NOTIZ, neu, self.s))
+        self.assertEqual(Path(self.s).read_bytes(), vorher)
+        with mock.patch.object(vk, "sperre_save", return_value=False):
+            self.assertFalse(vk.sperre_umbenennen(NOTIZ, neu, self.s))
+        self.assertEqual(vk.sperre_load(self.s), st)
+
 
 class SperreKern(unittest.TestCase):
     def test_pruefen_und_merken(self):
@@ -501,13 +1023,16 @@ class SperreKern(unittest.TestCase):
             vk.sperre_save(st, p)
             return False
 
-        v = vk.load_vault(vault)
-        state = vk.sperre_load(p)
-        with mock.patch.object(vk, "write_note", side_effect=scheitert):
-            ok, _ch, fehler = vk.link_and_record(v, NOTIZ, state, p, False)
-        self.assertFalse(ok)
-        self.assertEqual(fehler, "nicht geschrieben")
+        # Task 4: Der eigene Eintrag wird nur vorbereitet und erst nach erfolgreichem Schreiben
+        # veroeffentlicht; scheitert write_note, bleibt die Zustandsdatei, wie sie ist.
+        with mock.patch.object(vk, "write_note", side_effect=scheitert), \
+                mock.patch.dict(os.environ, {"VERKNUEPFEN_TEST": "1", "AUTO_LINK_SPERRE": p}), \
+                contextlib.redirect_stderr(io.StringIO()):
+            erg = vk.link_einzeln(vault, NOTIZ, p)
+        self.assertEqual(erg.status, "fehler")
+        self.assertTrue(erg.fehler.startswith("nicht geschrieben"), erg.fehler)
         self.assertEqual(vk.sperre_load(p)["notes"], {"x.md": alt["notes"]["x.md"], "y.md": anderer})
+        self.assertEqual(sorted(os.listdir(d)), ["s.json", "s.json.lock", "vault"])
 
 
 if __name__ == "__main__":

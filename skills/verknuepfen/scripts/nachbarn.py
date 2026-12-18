@@ -27,6 +27,11 @@ VORGABEN = {"graph": {
     "max_nachbarn": 5,
     "qmd_index": "vault",
     "qmd_frist": 30,
+}, "waechter": {
+    "an": True,
+    "ruhezeit": 120,
+    "index_takt": 600,
+    "protokoll": "~/.local/state/verknuepfen/nachbarn.jsonl",  # Tilde erst beim Oeffnen expandieren
 }}
 NODE = "node"
 QMD = "qmd"
@@ -35,7 +40,7 @@ YAML_OBEN = ("collections", "models")  # collections schreibt qmd_yaml, models h
 VEKTOR_SKRIPT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "qmd_vektor.mjs")
 STDERR_ZEICHEN = 200
 NODE_VERSION = re.compile(r"Node\.js v\d")  # letzte Zeile jedes Node-Absturzes, sagt nichts
-FESTE_MUSTER = [".obsidian/**", ".trash/**", "07 Anhaenge/**"]  # nicht abschaltbar
+FESTE_MUSTER = [".obsidian/**", ".trash/**", "07 Anhaenge/**"]  # nicht abschaltbar; SDD-Ledger und kopie* nur im Kern
 FRONTMATTER = re.compile(r"\A---[ \t]*\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", re.S)
 
 
@@ -48,6 +53,7 @@ class Nachbar:
     rel: str
     score: float
     titel: str
+    verlinkt: bool | None = False
 
 
 def _nfc(s):
@@ -64,16 +70,41 @@ def _zusammen(basis, extra):
 
 
 def _zahl(w):
-    return isinstance(w, (int, float)) and not isinstance(w, bool) and math.isfinite(w)
+    # int ohne Float-Umwandlung pruefen: riesige JSON-Ganzzahlen wuerfen in math.isfinite OverflowError.
+    if isinstance(w, bool):
+        return False
+    if isinstance(w, int):
+        return abs(w) <= sys.float_info.max  # Ganzzahl-Vergleich ist exakt; zu gross fuer float gilt nicht als Zahl
+    return isinstance(w, float) and math.isfinite(w)
+
+
+def _zahl_ueber_null(w):
+    return _zahl(w) and w > 0
 
 
 # Typpruefung je Schluessel (ausschluss eigens unten); falscher Typ: Vorgabe plus Warnung.
 TYPEN = [
     ("schwelle", lambda w: w is None or _zahl(w), "keine Zahl"),
     ("max_nachbarn", lambda w: isinstance(w, int) and not isinstance(w, bool) and w >= 0, "keine ganze Zahl ab 0"),
-    ("qmd_frist", lambda w: _zahl(w) and w > 0, "keine Zahl über 0"),
+    ("qmd_frist", _zahl_ueber_null, "keine Zahl über 0"),
     ("qmd_index", lambda w: isinstance(w, str) and w != "" and "/" not in w, "kein Name ohne /"),
 ]
+
+WAECHTER_TYPEN = [
+    ("an", lambda w: isinstance(w, bool), "kein Wahrheitswert"),
+    ("ruhezeit", _zahl_ueber_null, "keine Zahl über 0"),
+    ("index_takt", _zahl_ueber_null, "keine Zahl über 0"),
+    ("protokoll", lambda w: isinstance(w, str) and w.strip() != "" and "\0" not in w, "kein Pfad als Text"),
+]
+
+
+def _typen_pruefen(e, bereich, typen, pfad):
+    """Pro fehlerhaftem Schluessel nur dessen Vorgabe setzen, je eine Warnung."""
+    teil = e[bereich]
+    for schluessel, gueltig, soll in typen:
+        if not gueltig(teil.get(schluessel)):
+            teil[schluessel] = copy.deepcopy(VORGABEN[bereich][schluessel])
+            e["warnungen"].append("%s.%s ist %s, Vorgabe gilt (%s)" % (bereich, schluessel, soll, pfad))
 
 
 def einstellungen_laden(pfad=None):
@@ -93,15 +124,14 @@ def einstellungen_laden(pfad=None):
     except (OSError, ValueError) as ex:
         e["warnungen"].append("Einstellungen nicht lesbar (%s): %s" % (pfad, ex))
         return e
-    if "graph" in roh and not isinstance(roh["graph"], dict):
-        roh = {k: w for k, w in roh.items() if k != "graph"}
-        e["warnungen"].append("graph ist kein Objekt, Vorgaben gelten (%s)" % pfad)
+    roh = {k: w for k, w in roh.items() if k != "warnungen"}  # interne Liste, nie aus der Datei
+    for name in ("graph", "waechter"):
+        if name in roh and not isinstance(roh[name], dict):
+            roh = {k: w for k, w in roh.items() if k != name}
+            e["warnungen"].append("%s ist kein Objekt, Vorgaben gelten (%s)" % (name, pfad))
     _zusammen(e, roh)
-    g = e["graph"]
-    for schluessel, gueltig, soll in TYPEN:
-        if not gueltig(g.get(schluessel)):
-            g[schluessel] = copy.deepcopy(VORGABEN["graph"][schluessel])
-            e["warnungen"].append("graph.%s ist %s, Vorgabe gilt (%s)" % (schluessel, soll, pfad))
+    _typen_pruefen(e, "graph", TYPEN, pfad)
+    _typen_pruefen(e, "waechter", WAECHTER_TYPEN, pfad)
     a = e["graph"].get("ausschluss")
     if not isinstance(a, list) or not all(isinstance(m, str) for m in a):
         # Datenschutz: ein Text wie "memory/**" wuerde sonst Zeichen fuer Zeichen als Muster gelten.
@@ -185,7 +215,12 @@ def yaml_fremd(text, vault):
 
 
 def ist_ausgeschlossen(rel, muster):
-    p = PurePosixPath(_nfc(rel))
+    """Notiz nicht im Graphen: zuerst die gemeinsame Quellregel (vk.is_graph_note, mit Dienstordner),
+    danach die festen qmd-Muster und die aktuelle graph.ausschluss-Liste."""
+    kan = vk.kanonisch(rel)
+    if kan is None or not vk.is_graph_note(kan):
+        return True
+    p = PurePosixPath(kan)
     return any(p.full_match(_nfc(m)) for m in list(muster) + FESTE_MUSTER)
 
 
@@ -220,7 +255,7 @@ def qmd_yaml_pfad(index, env=None):
 def qmd_yaml(vault, einst):
     """qmd-Konfiguration in fester Form, ohne YAML-Bibliothek. Nie ein Schluessel models, nie global_context."""
     muster = []
-    for m in list(einst["graph"]["ausschluss"]) + FESTE_MUSTER:
+    for m in list(einst["graph"]["ausschluss"]) + FESTE_MUSTER + vk.graph_ignore(vault):
         # qmd normalisiert nicht, macOS-Pfade koennen NFD sein: Nicht-ASCII-Muster in beiden Formen
         formen = [m] if m.isascii() else [_nfc(m), unicodedata.normalize("NFD", m)]
         for f in formen:
@@ -485,7 +520,7 @@ def ueber_schwelle(score, schwelle):
     return score >= schwelle
 
 
-def nachbarn(v, rel, einst, runner=qmd_runner):
+def nachbarn(v, rel, einst, runner=qmd_runner, mit_verlinkten=False):
     g = einst["graph"]
     if g.get("schwelle") is None:
         return [], "Schwelle nicht geeicht"
@@ -511,14 +546,17 @@ def nachbarn(v, rel, einst, runner=qmd_runner):
     verlinkt = vk.linked_targets(rel, v.texts[rel], v.resolver)
     bester = {}
     for r, score, titel in treffer:
-        if r not in v.texts or r == rel or r in verlinkt or ist_ausgeschlossen(r, muster):
+        if r not in v.texts or r == rel or ist_ausgeschlossen(r, muster):
+            continue
+        if r in verlinkt and not mit_verlinkten:
             continue
         if not ueber_schwelle(score, g["schwelle"]):
             continue
         if r not in bester or score > bester[r].score:
             # Wie _target: Dateiname, bei mehrdeutigem Namen der Pfad ohne .md.
             ziel = titel if v.resolver.resolve(titel, rel) == r else r[:-3]
-            bester[r] = Nachbar(r, score, ziel)
+            # Richtungsfrei: A verlinkt B oder B verlinkt A, in beiden Modi.
+            bester[r] = Nachbar(r, score, ziel, vk.linkstatus(v, rel, r, verlinkt))
     res = sorted(bester.values(), key=lambda n: (-n.score, n.rel))
     return res[:g["max_nachbarn"]], None
 
@@ -537,16 +575,21 @@ def cmd_nachbarn(a):
     einst = einstellungen_laden()
     for w in einst["warnungen"]:
         print("Warnung: %s" % w, file=sys.stderr)
-    res, grund = nachbarn(v, rel, einst, qmd_runner)
+    res, grund = nachbarn(v, rel, einst, qmd_runner, mit_verlinkten=a.mit_verlinkten)
     if grund:
         print("Schritt 4 übersprungen: %s" % grund)
     for n in res:
-        print("Verwandt: [[%s]] (%.2f)" % (n.titel, n.score))
+        if a.mit_verlinkten:
+            status = {True: "verlinkt", False: "unverlinkt", None: "unbekannt"}[n.verlinkt]
+            print("Verwandt: [[%s]] (%.2f) [%s]" % (n.titel, n.score, status))
+        else:
+            print("Verwandt: [[%s]] (%.2f)" % (n.titel, n.score))
     if a.json:
         try:
             with open(a.json, "w", encoding="utf-8") as fh:
                 json.dump({"vault": v.root, "note": rel, "uebersprungen": grund,
-                           "nachbarn": [n.__dict__ for n in res]}, fh, ensure_ascii=False, indent=1)
+                           "nachbarn": [n.__dict__ if a.mit_verlinkten else {k: x for k, x in n.__dict__.items() if k != "verlinkt"}
+                                         for n in res]}, fh, ensure_ascii=False, indent=1)
         except OSError as ex:
             print("JSON-Datei nicht schreibbar: %s (%s)" % (a.json, ex.strerror or ex), file=sys.stderr)
             return 2

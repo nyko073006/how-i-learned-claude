@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unicodedata
 import unittest
+from pathlib import Path
 from unittest import mock
 
 # Vorspann VOR dem Import: HOME und Einstellungsdatei zeigen in einen Wegwerf-Ordner, damit weder
@@ -45,6 +46,10 @@ def einst(**graph):
     return e
 
 
+# Verbindliche Ignore-Muster fuer jeden Vault ohne Dienstordner und ohne Sonderdateien
+FEST_YAML = [".obsidian/**", ".trash/**", "07 Anhaenge/**", "**/SDD-Ledger/**", "**/kopie*/**",
+             "06 Archiv/**", "Briefings/**", "memory/**", "Lint-Reports/**", "00 Kontext/Claude.MD/**",
+             "AGENTS.md", "CLAUDE.md", "Index.md", "OTHER_AI.md", "log.md"]
 GUTE_YAML = 'collections:\n  vault:\n    path: "/x/vault"\n    pattern: "**/*.md"\n'
 
 
@@ -87,6 +92,13 @@ class Basis(unittest.TestCase):
                 fh.write(content)
         return d
 
+    def einstellungs_datei(self, werte):
+        """Wegwerf-Einstellungsdatei von lint/vault_lint (CLAUDE_SKILLS_EINSTELLUNGEN), nie die echte."""
+        pfad = os.path.join(self.tmp(), "claude-skills.json")
+        with open(pfad, "w", encoding="utf-8") as fh:
+            json.dump(werte, fh)
+        return mock.patch.dict(os.environ, {"CLAUDE_SKILLS_EINSTELLUNGEN": pfad})
+
     def treffer(self, root, rel, score, **extra):
         return {"score": score, "file": os.path.join(os.path.realpath(root), rel), "line": 1,
                 "title": "Titel", "snippet": "…", **extra}
@@ -103,7 +115,7 @@ class Basis(unittest.TestCase):
 
 class Einstellungen(Basis):
     def test_vorgaben_ohne_datei(self):
-        e = nb.einstellungen_laden("/nicht/da")
+        e = nb.einstellungen_laden(os.path.join(self.tmp(), "fehlt.json"))
         self.assertEqual(e["graph"]["max_nachbarn"], 5)
         self.assertIsNone(e["graph"]["schwelle"])
         self.assertEqual(e["graph"]["ausschluss"], ["03 Bereiche/Finanzen/**", "memory/**"])
@@ -175,6 +187,148 @@ class Einstellungen(Basis):
                 e = nb.einstellungen_laden(os.path.join(d, "e.json"))
                 self.assertEqual((e["graph"][schluessel], e["warnungen"]), (gut, []))
 
+    WAECHTER_PROTOKOLL = "~/.local/state/verknuepfen/nachbarn.jsonl"
+
+    def test_waechter_vorgaben(self):
+        e = nb.einstellungen_laden(os.path.join(self.tmp(), "fehlt.json"))
+        self.assertEqual(e.get("waechter"), {
+            "an": True, "ruhezeit": 120, "index_takt": 600,
+            "protokoll": self.WAECHTER_PROTOKOLL,
+        })
+        self.assertIs(e["waechter"]["an"], True)
+        self.assertEqual(e["warnungen"], [])
+
+    def test_waechter_teilweise_ueberschrieben(self):
+        d = self.bau({"e.json": json.dumps({
+            "waechter": {"an": False, "ruhezeit": 15},
+            "graph": {"schwelle": 0.62},
+        })})
+        e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+        self.assertEqual(e["waechter"]["an"], False)
+        self.assertEqual(e["waechter"]["ruhezeit"], 15)
+        self.assertEqual(e["waechter"].get("index_takt"), 600)
+        self.assertIs(e["waechter"]["an"], False)
+        self.assertEqual(e["graph"]["schwelle"], 0.62)
+        self.assertEqual(e["warnungen"], [])
+
+    def test_waechter_typfehler(self):
+        for k, wert, vorgabe in [
+            ("an", 1, True), ("an", "false", True),
+            ("ruhezeit", True, 120), ("ruhezeit", -1, 120),
+            ("index_takt", 0, 600), ("index_takt", "600", 600),
+            ("protokoll", "", self.WAECHTER_PROTOKOLL),
+            ("protokoll", None, self.WAECHTER_PROTOKOLL),
+        ]:
+            with self.subTest(schluessel=k, wert=wert):
+                d = self.bau({"e.json": json.dumps({"waechter": {k: wert}})})
+                e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+                self.assertEqual(e.get("waechter", {}).get(k), vorgabe)
+                if isinstance(vorgabe, bool):
+                    self.assertIs(e["waechter"][k], vorgabe)
+                self.assertEqual(len(e["warnungen"]), 1)
+                self.assertIn("waechter." + k, e["warnungen"][0])
+
+    def test_waechter_typfehler_laesst_gueltige_schluessel(self):
+        d = self.bau({"e.json": json.dumps({"waechter": {"an": "ja", "ruhezeit": 30}})})
+        e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+        self.assertEqual((e["waechter"]["an"], e["waechter"]["ruhezeit"]), (True, 30))
+        self.assertEqual(len(e["warnungen"]), 1)
+
+    def test_waechter_kein_objekt(self):
+        for falsch in (None, [1], "x"):
+            with self.subTest(wert=falsch):
+                d = self.bau({"e.json": json.dumps({"waechter": falsch})})
+                e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+                self.assertEqual(e.get("waechter"), {
+                    "an": True, "ruhezeit": 120, "index_takt": 600,
+                    "protokoll": self.WAECHTER_PROTOKOLL,
+                })
+                self.assertEqual(len(e["warnungen"]), 1)
+                self.assertIn("waechter", e["warnungen"][0])
+
+    def test_waechter_vorgabe_wird_nicht_veraendert(self):
+        fehlt = os.path.join(self.tmp(), "fehlt.json")
+        e = nb.einstellungen_laden(fehlt)
+        e["waechter"]["ruhezeit"] = 1
+        self.assertEqual(nb.einstellungen_laden(fehlt)["waechter"]["ruhezeit"], 120)
+
+    def test_waechter_gueltig_abweichend_ohne_warnung(self):
+        d = self.bau({"e.json": json.dumps({"waechter": {
+            "an": False, "ruhezeit": 7.5, "index_takt": 30, "protokoll": "/x/y/nachbarn.jsonl"}})})
+        e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+        self.assertEqual(e["waechter"], {"an": False, "ruhezeit": 7.5, "index_takt": 30,
+                                         "protokoll": "/x/y/nachbarn.jsonl"})
+        self.assertIs(e["waechter"]["an"], False)
+        self.assertEqual(e["warnungen"], [])
+
+    def test_waechter_protokoll_mit_tilde_bleibt_unexpandiert(self):
+        d = self.bau({"e.json": json.dumps({"waechter": {"protokoll": "~/x/nachbarn.jsonl"}})})
+        e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+        self.assertEqual(e["waechter"]["protokoll"], "~/x/nachbarn.jsonl")
+        self.assertEqual(e["warnungen"], [])
+
+    def test_zahlgrenze_float_max(self):
+        grenze = int(sys.float_info.max)
+        for k, vorgabe in [("ruhezeit", 120), ("index_takt", 600)]:
+            with self.subTest(schluessel=k):
+                d = self.bau({"gut.json": '{"waechter": {"%s": %d}}' % (k, grenze),
+                              "zu.json": '{"waechter": {"%s": %d}}' % (k, grenze + 1)})
+                gut = nb.einstellungen_laden(os.path.join(d, "gut.json"))
+                self.assertEqual((gut["waechter"][k], gut["warnungen"]), (grenze, []))
+                zu = nb.einstellungen_laden(os.path.join(d, "zu.json"))
+                self.assertEqual(zu["waechter"][k], vorgabe)
+                self.assertEqual(len(zu["warnungen"]), 1)
+                self.assertIn("waechter." + k, zu["warnungen"][0])
+
+    def test_zahlgrenze_schwelle_beide_vorzeichen(self):
+        grenze = int(sys.float_info.max)
+        for wert in (grenze, -grenze):
+            with self.subTest(gueltig=wert):
+                d = self.bau({"e.json": '{"graph": {"schwelle": %d}}' % wert})
+                e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+                self.assertEqual((e["graph"]["schwelle"], e["warnungen"]), (wert, []))
+        for wert in (grenze + 1, -grenze - 1):
+            with self.subTest(zu_gross=wert):
+                d = self.bau({"e.json": '{"graph": {"schwelle": %d}}' % wert})
+                e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+                self.assertIsNone(e["graph"]["schwelle"])
+                self.assertEqual(len(e["warnungen"]), 1)
+                self.assertIn("graph.schwelle", e["warnungen"][0])
+
+    def test_waechter_riesige_ganzzahl_und_nullzeichen(self):
+        riesig = "9" * 311  # JSON-Ganzzahl ohne Float-Entsprechung
+        faelle = [("ruhezeit", '{"waechter": {"ruhezeit": %s}}' % riesig, 120),
+                  ("index_takt", '{"waechter": {"index_takt": %s}}' % riesig, 600),
+                  ("ruhezeit", '{"waechter": {"ruhezeit": -%s}}' % riesig, 120),
+                  ("index_takt", '{"waechter": {"index_takt": -%s}}' % riesig, 600),
+                  ("qmd_frist", '{"graph": {"qmd_frist": %s}}' % riesig, 30),
+                  ("protokoll", json.dumps({"waechter": {"protokoll": "a" + chr(0) + "b"}}),
+                   self.WAECHTER_PROTOKOLL)]
+        for k, text, vorgabe in faelle:
+            with self.subTest(schluessel=k):
+                d = self.bau({"e.json": text})
+                try:
+                    e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+                except Exception as ex:
+                    self.fail("Ausnahme statt Vorgabe: %r" % ex)
+                bereich = "graph" if k == "qmd_frist" else "waechter"
+                self.assertEqual(e[bereich][k], vorgabe)
+                self.assertEqual(len(e["warnungen"]), 1)
+                self.assertIn(bereich + "." + k, e["warnungen"][0])
+
+    def test_eingabeschluessel_warnungen_wird_ignoriert(self):
+        for roh, anzahl in [({"warnungen": None, "waechter": {"an": 1}}, 1),
+                            ({"warnungen": [], "waechter": None}, 1),
+                            ({"warnungen": "x"}, 0)]:
+            with self.subTest(roh=roh):
+                d = self.bau({"e.json": json.dumps(roh)})
+                try:
+                    e = nb.einstellungen_laden(os.path.join(d, "e.json"))
+                except Exception as ex:
+                    self.fail("Ausnahme: %r" % ex)
+                self.assertIsInstance(e["warnungen"], list)
+                self.assertEqual(len(e["warnungen"]), anzahl)
+
     def test_umgebungsvariable_bestimmt_pfad(self):
         d = self.bau({"e.json": json.dumps({"graph": {"max_nachbarn": 2}})})
         with mock.patch.dict(os.environ, {"VERKNUEPFEN_EINSTELLUNGEN": os.path.join(d, "e.json")}):
@@ -183,7 +337,7 @@ class Einstellungen(Basis):
 
 class Ausschluss(Basis):
     def test_ausschluss_muster(self):
-        m = nb.einstellungen_laden("/nicht/da")["graph"]["ausschluss"]
+        m = nb.einstellungen_laden(os.path.join(self.tmp(), "fehlt.json"))["graph"]["ausschluss"]
         for rel in ["03 Bereiche/Finanzen/Kappa-Konto.md", "memory/x.md", "07 Anhaenge/a.md",
                     ".obsidian/a.md", ".trash/a.md"]:
             self.assertTrue(nb.ist_ausgeschlossen(rel, m), rel)
@@ -191,6 +345,34 @@ class Ausschluss(Basis):
                     "02 Projekte/Dienst/x/y.md"]:   # Dienstordner nur, wenn die Einstellung ihn nennt
             self.assertFalse(nb.ist_ausgeschlossen(rel, m), rel)
         self.assertTrue(nb.ist_ausgeschlossen("02 Projekte/Dienst/x/y.md", einst()["graph"]["ausschluss"]))
+
+    def test_feste_ausschluesse_trotz_eigener_liste(self):
+        verboten = ["memory/A.md", "06 Archiv/A.md", "Briefings/B.md",
+                    "X/SDD-Ledger/A.md", "X/kopie_alt/A.md",
+                    "00 Kontext/Claude.MD/A.md", "Index.md",
+                    "03 Bereiche/_Vorlage.md", "Lint-Reports/A.md"]
+        for rel in verboten:
+            self.assertTrue(nb.ist_ausgeschlossen(rel, ["NurPrivat/**"]), rel)
+        self.assertFalse(nb.ist_ausgeschlossen("X/kopie.md", ["NurPrivat/**"]))
+        self.assertFalse(nb.ist_ausgeschlossen("03 Bereiche/Notizen/A.md", ["NurPrivat/**"]))
+        self.assertTrue(nb.ist_ausgeschlossen("NurPrivat/A.md", ["NurPrivat/**"]))
+
+    def test_alternative_schreibweisen_ausgeschlossen(self):
+        for rel in ["./memory/A.md", "./Index.md", "memory//A.md", "./X/SDD-Ledger/A.md", "../A.md", "/a/A.md"]:
+            self.assertTrue(nb.ist_ausgeschlossen(rel, []), rel)
+        self.assertTrue(nb.ist_ausgeschlossen("./.obsidian/a.md", []))
+        self.assertFalse(nb.ist_ausgeschlossen("./03 Bereiche/Notizen/A.md", []))
+        self.assertFalse(nb.ist_ausgeschlossen("03 Bereiche//Notizen/A.md", []))
+        with self.einstellungs_datei({"dienst_ordner": "02 Projekte/Dienst"}):
+            for rel in ["./02 Projekte/Dienst/A.md", "02 Projekte//Dienst/A.md"]:
+                self.assertTrue(nb.ist_ausgeschlossen(rel, []), rel)
+
+    def test_dienst_ist_ausgeschlossen_nur_wenn_konfiguriert(self):
+        rel = "02 Projekte/Dienst/A.md"
+        self.assertFalse(nb.ist_ausgeschlossen(rel, []))
+        with self.einstellungs_datei({"dienst_ordner": "02 Projekte/Dienst"}):
+            self.assertTrue(nb.ist_ausgeschlossen(rel, []))
+            self.assertFalse(nb.ist_ausgeschlossen("02 Projekte/DienstX/A.md", []))
 
     def test_feste_muster_nicht_abschaltbar(self):
         self.assertTrue(nb.ist_ausgeschlossen(".obsidian/a.md", []))
@@ -426,7 +608,8 @@ class Yaml(Basis):
         d = self.tmp()
         t = nb.qmd_yaml(d, einst())
         for m in ["03 Bereiche/Finanzen/**", "02 Projekte/Dienst/**", "memory/**",
-                  ".obsidian/**", ".trash/**", "07 Anhaenge/**"]:
+                  ".obsidian/**", ".trash/**", "07 Anhaenge/**", "**/SDD-Ledger/**", "**/kopie*/**",
+                  "06 Archiv/**", "Briefings/**", "Lint-Reports/**", "00 Kontext/Claude.MD/**", "Index.md"]:
             self.assertIn('      - "%s"\n' % m, t)
         self.assertNotIn("models", t)
         self.assertNotIn("global_context", t)
@@ -439,7 +622,7 @@ class Yaml(Basis):
     def test_yaml_ausschluss_aus_einstellung_und_feste_nur_einmal(self):
         t = nb.qmd_yaml(self.tmp(), einst(ausschluss=["Kappa/**", ".obsidian/**"]))
         self.assertIn('      - "Kappa/**"\n', t)
-        self.assertNotIn("memory/**", t)
+        self.assertEqual(t.count('"memory/**"'), 1)  # jetzt fest, nicht mehr aus der Liste
         self.assertEqual(t.count('"%s"' % ".obsidian/**"), 1)
         self.assertIn('      - "07 Anhaenge/**"\n', t)
 
@@ -452,11 +635,46 @@ class Yaml(Basis):
                 self.assertEqual(t.count('      - "%s"\n' % nfc), 1)
                 self.assertEqual(t.count('      - "%s"\n' % nfd), 1)
                 self.assertEqual(t.count('      - "memory/**"\n'), 1)
-                self.assertEqual(t.count("      - "), 2 + 1 + 3)
+                self.assertEqual(t.count("      - "), len(set(FEST_YAML)) + 2)  # NFC und NFD des Musters
+                self.assertEqual(len(set(FEST_YAML)), len(FEST_YAML))
 
     def test_yaml_leere_liste_hat_nur_feste_muster(self):
         t = nb.qmd_yaml(self.tmp(), einst(ausschluss=[]))
-        self.assertEqual(t.count("      - "), 3)
+        self.assertEqual(t.count("      - "), len(FEST_YAML))
+        for m in FEST_YAML:
+            self.assertEqual(t.count('      - "%s"\n' % m), 1, m)
+
+    def test_yaml_dienstordner_mit_glob_zeichen_ist_literal(self):
+        rs = chr(92)
+        dienst = "02 Projekte/Dienst[1]"
+        d = self.bau({dienst + "/_A.md": "x\n", "02 Projekte/Dienst1/_A.md": "x\n",
+                      "02 Projekte/Dienst1/Normal.md": "x\n"})
+        with self.einstellungs_datei({"dienst_ordner": dienst}):
+            t = nb.qmd_yaml(d, einst(ausschluss=[]))
+        # JSON verdoppelt den Backslash; maskiert wird nur das Literal, nie ein Zeichenbereich
+        self.assertEqual(t.count('      - "02 Projekte/Dienst%s%s[1%s%s]/**"\n' % (rs, rs, rs, rs)), 1)
+        self.assertEqual(t.count('      - "02 Projekte/Dienst1/_A.md"\n'), 1)  # nicht vom Dienstmuster gedeckt
+        self.assertNotIn("Dienst[1]/_A", t)
+        self.assertNotIn("Normal", t)
+
+    def test_yaml_zwei_aehnliche_dateinamen_beide_eingetragen(self):
+        rs = chr(92)
+        d = self.bau({"X/_A*.md": "x\n", "X/_A" + rs + "B.md": "x\n", "X/Normal.md": "x\n"})
+        t = nb.qmd_yaml(d, einst(ausschluss=[]))
+        self.assertEqual(t.count('      - "X/_A%s%s*.md"\n' % (rs, rs)), 1)
+        self.assertEqual(t.count('      - "X/_A%s%s%s%sB.md"\n' % (rs, rs, rs, rs)), 1)
+        self.assertNotIn("Normal", t)
+
+    def test_yaml_dienstordner_und_dateien_ohne_glob(self):
+        d = self.bau({"03 Bereiche/_Vorlage.md": "x\n", "03 Bereiche/Normal.md": "x\n",
+                      "Lint-Reports/A.md": "x\n", "03 Bereiche/_a[1]*.md": "x\n"})
+        with self.einstellungs_datei({"dienst_ordner": "02 Projekte/Dienst"}):
+            t = nb.qmd_yaml(d, einst(ausschluss=[]))
+        self.assertEqual(t.count('      - "02 Projekte/Dienst/**"\n'), 1)
+        self.assertEqual(t.count('      - "03 Bereiche/_Vorlage.md"\n'), 1)
+        self.assertEqual(t.count('      - "03 Bereiche/_a\\\\[1\\\\]\\\\*.md"\n'), 1)
+        self.assertNotIn("Normal", t)             # Gegenrichtung: Erlaubtes steht nicht in der Ignore-Liste
+        self.assertNotIn('"Lint-Reports/A.md"', t)  # schon durch Lint-Reports/** gedeckt
 
 
 class PruefeYaml(Basis):
@@ -545,6 +763,13 @@ class PruefeIndex(Basis):
         self.assertEqual(sorted(nb.pruefe_index(db, "/v", einst()["graph"]["ausschluss"])),
                          ["03 Bereiche/Finanzen/Rho GmbH.md", "memory/Omega.md"])
 
+    def test_pruefe_index_alternative_schreibweisen_aktiv_und_inaktiv(self):
+        alt = ["./memory/A.md", "./Index.md", "./02 Projekte/Dienst/A.md", "02 Projekte//Dienst/B.md"]
+        gut = ["03 Bereiche/Notizen/A.md", "./03 Bereiche/Notizen/B.md"]
+        db = self.db([(r, 1) for r in alt[:2]] + [(r, 0) for r in alt[2:]] + [(r, 1) for r in gut])
+        with self.einstellungs_datei({"dienst_ordner": "02 Projekte/Dienst"}):
+            self.assertEqual(sorted(nb.pruefe_index(db, "/v", [])), sorted(alt))
+
     def test_pruefe_index_feste_muster_und_nfd(self):
         nfd = unicodedata.normalize("NFD", "memory/Ärger.md")
         db = self.db([(".obsidian/x.md", 1), ("07 Anhaenge/a.md", 1), (nfd, 1), ("Kappa.md", 1)])
@@ -613,6 +838,77 @@ class Nachbarn(Basis):
         files.update(extra or {})
         d = self.bau(files)
         return d, vk.load_vault(d)
+
+    def test_mit_verlinkten_liefert_status(self):
+        a = "03 Bereiche/Notizen/A.md"
+        b = "03 Bereiche/Notizen/B.md"
+        d, v = self.vault({a: "Text A\n", b: "Text B\n"})
+        v.texts[AUS] = FM + "Kappa und [[A|Verweis]].\n"
+        run = self.runner([self.treffer(d, a, 0.91), self.treffer(d, b, 0.80)])
+        normal, _ = nb.nachbarn(v, AUS, einst(), run)
+        alle, grund = nb.nachbarn(v, AUS, einst(), run, mit_verlinkten=True)
+        self.assertEqual([n.rel for n in normal], [b])
+        self.assertIsNone(grund)
+        self.assertEqual([(n.rel, n.verlinkt) for n in alle], [(a, True), (b, False)])
+
+    def test_mit_verlinkten_richtungsfrei(self):
+        a = "03 Bereiche/Notizen/A.md"
+        d, v = self.vault({a: "Text A\n"})
+        v.texts[a] = "Text A mit [[Ausgang]].\n"
+        run = self.runner([self.treffer(d, a, 0.91)])
+        alle, _ = nb.nachbarn(v, AUS, einst(), run, mit_verlinkten=True)
+        self.assertEqual([(n.rel, n.verlinkt) for n in alle], [(a, True)])
+
+    def test_status_rueck_link_in_beiden_modi(self):
+        a = "03 Bereiche/Notizen/A.md"
+        d, v = self.vault({a: "Text A mit [[Ausgang]].\n"})
+        run = self.runner([self.treffer(d, a, 0.91)])
+        for modus in (False, True):
+            res, _ = nb.nachbarn(v, AUS, einst(), run, mit_verlinkten=modus)
+            self.assertEqual([(n.rel, n.verlinkt) for n in res], [(a, True)], modus)
+
+    def test_instabiler_treffer_unbekannt_ausser_bei_hinlink(self):
+        a = "03 Bereiche/Notizen/A.md"
+        d, v = self.vault({a: "Text A\n"})
+        run = self.runner([self.treffer(d, a, 0.91)])
+        del v.staende[a]
+        v.nicht_verarbeitbar[a] = vk.GRUND_INSTABIL
+        v.texts[a] = ""
+        for modus in (False, True):
+            res, _ = nb.nachbarn(v, AUS, einst(), run, mit_verlinkten=modus)
+            self.assertIsNone(res[0].verlinkt)
+        v.texts[AUS] += "[[A]]\n"
+        res, _ = nb.nachbarn(v, AUS, einst(), run, mit_verlinkten=True)
+        self.assertIs(res[0].verlinkt, True)
+
+    def test_mit_verlinkten_unlesbarer_treffer_unbekannt(self):
+        a = "03 Bereiche/Notizen/A.md"
+        d = self.bau({AUS: FM + "Kappa und Rho.\n", a: "Text A mit [[Ausgang]].\n"})
+        echt = vk.lesestand
+
+        def lesen(pfad, *args, **kw):
+            if pfad.endswith("A.md"):
+                raise PermissionError("simuliert")
+            return echt(pfad, *args, **kw)
+        with mock.patch.object(vk, "lesestand", lesen):
+            v = vk.load_vault(d)
+        self.assertEqual(v.texts[a], "")
+        run = self.runner([self.treffer(d, a, 0.91)])
+        res, _ = nb.nachbarn(v, AUS, einst(), run, mit_verlinkten=True)
+        self.assertEqual([(n.rel, n.verlinkt) for n in res], [(a, None)])
+
+    def test_mit_verlinkten_behaelt_ausschluss_und_limit(self):
+        a = "03 Bereiche/Notizen/A.md"
+        b = "03 Bereiche/Notizen/B.md"
+        fin = "03 Bereiche/Finanzen/Konto.md"
+        d, v = self.vault({a: "Text A\n", b: "Text B\n", fin: "Geheim\n"})
+        v.texts[AUS] = FM + "Kappa und [[A]].\n"
+        run = self.runner([self.treffer(d, AUS, 0.99), self.treffer(d, fin, 0.95),
+                           self.treffer(d, a, 0.90), self.treffer(d, a, 0.92), self.treffer(d, b, 0.80)])
+        alle, _ = nb.nachbarn(v, AUS, einst(max_nachbarn=1), run, mit_verlinkten=True)
+        self.assertEqual([(n.rel, n.score, n.verlinkt) for n in alle], [(a, 0.92, True)])
+        alle, _ = nb.nachbarn(v, AUS, einst(), run, mit_verlinkten=True)
+        self.assertEqual([n.rel for n in alle], [a, b])
 
     def test_schwelle_null_ruft_nicht(self):
         d, v = self.vault()
@@ -720,14 +1016,36 @@ class Nachbarn(Basis):
         self.assertEqual(len(nb.nachbarn(v, AUS, einst(max_nachbarn=2), self.runner(t))[0]), 2)
         self.assertEqual(len(nb.nachbarn(v, AUS, einst(max_nachbarn=4), self.runner(t))[0]), 4)
 
+    def test_index_und_treffer_ohne_dienst_und_kopien(self):
+        verboten = ["02 Projekte/Dienst/A.md", "X/SDD-Ledger/task-1-report.md", "X/kopie_alt/A.md"]
+        ziel = "03 Bereiche/Frei/Ziel.md"
+        d, v = None, None
+        with self.einstellungs_datei({"dienst_ordner": "02 Projekte/Dienst"}):
+            d, v = self.vault({**{r: "Text.\n" for r in verboten}, ziel: "Text.\n"})
+            e = einst(ausschluss=[])
+            run = self.runner([self.treffer(d, r, 0.9) for r in verboten] + [self.treffer(d, ziel, 0.7)])
+            res, _ = nb.nachbarn(v, AUS, e, run)
+            self.assertEqual([n.rel for n in res], [ziel])
+            db = PruefeIndex.db(self, [(r, 1) for r in verboten] + [(ziel, 1), (AUS, 0)])
+            self.assertEqual(sorted(nb.pruefe_index(db, d, [])), sorted(verboten))
+            run = self.runner([self.treffer(d, ziel, 0.7)])
+            self.assertEqual(nb.nachbarn(v, verboten[0], e, run)[0], [])
+            self.assertEqual(len(run.calls), 0)  # ausgeschlossene Ausgangsnotiz ruft qmd nicht
+            yaml = nb.qmd_yaml(d, e)
+        self.assertIn('"**/SDD-Ledger/**"', yaml)
+        self.assertIn('"**/kopie*/**"', yaml)
+        self.assertIn('"02 Projekte/Dienst/**"', yaml)
+
     def test_ausschluss_kommt_aus_einstellung(self):
         eig = "03 Bereiche/Eigen/Ziel.md"
         aus = "03 Bereiche/Eigen/Start.md"
-        d, v = self.vault({eig: "x\n", aus: "Text.\n", "memory/m.md": "x\n"})
-        run = self.runner([self.treffer(d, eig, 0.7), self.treffer(d, "memory/m.md", 0.7)])
+        frei = "03 Bereiche/Frei/m.md"
+        d, v = self.vault({eig: "x\n", aus: "Text.\n", "memory/m.md": "x\n", frei: "x\n"})
+        run = self.runner([self.treffer(d, eig, 0.7), self.treffer(d, "memory/m.md", 0.7),
+                           self.treffer(d, frei, 0.7)])
         res, _ = nb.nachbarn(v, AUS, einst(ausschluss=["03 Bereiche/Eigen/**"]), run)
-        # memory/ ist hier nicht mehr ausgeschlossen, Eigen/ schon
-        self.assertEqual([n.rel for n in res], ["memory/m.md"])
+        # Eigen/ schon wegen der Liste, memory/ trotz eigener Liste fest ausgeschlossen, Frei/ erlaubt
+        self.assertEqual([n.rel for n in res], [frei])
         run = self.runner([])
         res = nb.nachbarn(v, aus, einst(ausschluss=["03 Bereiche/Eigen/**"]), run)
         self.assertEqual(res, ([], "Notiz vom Vektorindex ausgeschlossen"))
@@ -868,6 +1186,66 @@ class Cli(Basis):
         with open(jp) as fh:
             data = json.load(fh)
         self.assertEqual(data["nachbarn"][0]["rel"], ziel)
+
+    def _cli_verlinkt(self, extra):
+        ziel = "03 Bereiche/Notizen/Ziel.md"
+        d = self.bau({AUS: FM + "Kappa [[Ziel]].\n", ziel: "x\n"})
+        ed = self.tmp()
+        ep = os.path.join(ed, "e.json")
+        with open(ep, "w") as fh:
+            json.dump({"graph": {"schwelle": 0.5}}, fh)
+        t = [self.treffer(d, ziel, 0.73)]
+        jp = os.path.join(ed, "out.json")
+        vorher = Path(d, AUS).read_bytes()
+        with mock.patch.dict(os.environ, {"VERKNUEPFEN_EINSTELLUNGEN": ep}), \
+                mock.patch.object(nb, "qmd_runner", lambda *a, **k: json.dumps(t)):
+            code, out = self.lauf(["nachbarn", "--vault", d, "--json", jp] + extra + [AUS])
+        with open(jp) as fh:
+            data = json.load(fh)
+        return code, out, data, d, vorher
+
+    def test_cli_mit_verlinkten_json_und_text(self):
+        code, out, data, d, vorher = self._cli_verlinkt(["--mit-verlinkten"])
+        self.assertEqual(code, 0)
+        self.assertIn("Verwandt: [[Ziel]] (0.73) [verlinkt]", out)
+        self.assertIs(data["nachbarn"][0]["verlinkt"], True)
+        self.assertEqual(Path(d, AUS).read_bytes(), vorher)
+
+    def test_cli_normal_ohne_verlinkt_feld(self):
+        code, out, data, d, vorher = self._cli_verlinkt([])
+        self.assertEqual(code, 0)
+        self.assertNotIn("Verwandt", out)
+        self.assertEqual(data["nachbarn"], [])
+
+    def test_cli_normal_json_ohne_statusfeld(self):
+        ziel = "03 Bereiche/Notizen/Ziel.md"
+        d = self.bau({AUS: FM + "Kappa.\n", ziel: "x\n"})
+        ed = self.tmp()
+        ep = os.path.join(ed, "e.json")
+        with open(ep, "w") as fh:
+            json.dump({"graph": {"schwelle": 0.5}}, fh)
+        t = [self.treffer(d, ziel, 0.73)]
+        jp = os.path.join(ed, "out.json")
+        with mock.patch.dict(os.environ, {"VERKNUEPFEN_EINSTELLUNGEN": ep}), \
+                mock.patch.object(nb, "qmd_runner", lambda *a, **k: json.dumps(t)):
+            self.lauf(["nachbarn", "--vault", d, "--json", jp, AUS])
+        with open(jp) as fh:
+            data = json.load(fh)
+        self.assertNotIn("verlinkt", data["nachbarn"][0])
+        self.assertEqual(set(data["nachbarn"][0]), {"rel", "score", "titel"})
+
+    def test_cli_mit_verlinkten_unverlinkt_text(self):
+        ziel = "03 Bereiche/Notizen/Ziel.md"
+        d = self.bau({AUS: FM + "Kappa.\n", ziel: "x\n"})
+        ed = self.tmp()
+        ep = os.path.join(ed, "e.json")
+        with open(ep, "w") as fh:
+            json.dump({"graph": {"schwelle": 0.5}}, fh)
+        t = [self.treffer(d, ziel, 0.73)]
+        with mock.patch.dict(os.environ, {"VERKNUEPFEN_EINSTELLUNGEN": ep}), \
+                mock.patch.object(nb, "qmd_runner", lambda *a, **k: json.dumps(t)):
+            code, out = self.lauf(["nachbarn", "--vault", d, "--mit-verlinkten", AUS])
+        self.assertEqual(out.strip(), "Verwandt: [[Ziel]] (0.73) [unverlinkt]")
 
     def test_cli_unter_isolated_python(self):
         d = self.bau({AUS: FM + "Kappa.\n"})

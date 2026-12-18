@@ -15,6 +15,7 @@ import tempfile
 import time
 import unicodedata
 import unittest
+from pathlib import Path
 from unittest import mock
 
 # Vorspann VOR dem Import: HOME und Einstellungsdatei zeigen in einen Wegwerf-Ordner, damit weder
@@ -234,6 +235,110 @@ class Link(Basis):
                     "Index.md", "Lint-Reports/r.md", "07 Anhaenge/a.md", "03 Bereiche/bild.png"):
             self.assertFalse(vk.is_source(rel), rel)
 
+    def test_feste_ordnersegmente(self):
+        for rel in [
+            "SDD-Ledger/A.md", "X/SDD-Ledger/task-1-report.md",
+            "kopie/A.md", "X/kopie_altrausch/Y/A.md",
+            "Handoffs/alpha-sd/rr4c/kopie_altrausch/A.md",
+        ]:
+            self.assertFalse(vk.is_source(rel), rel)
+            self.assertFalse(vk.is_graph_note(rel), rel)
+        for rel in ["X/kopie.md", "X/Vorkopie/A.md", "X/SDD-Ledger-alt/A.md"]:
+            self.assertTrue(vk.is_source(rel), rel)
+            self.assertTrue(vk.is_graph_note(rel), rel)
+
+    def test_feste_ordnersegmente_nfd_pfad(self):
+        nfd = unicodedata.normalize("NFD", "Ärger/kopie_alt/A.md")
+        self.assertFalse(vk.is_source(nfd))
+        self.assertTrue(vk.is_source(unicodedata.normalize("NFD", "Ärger/Neu/A.md")))
+
+    def test_dienst_ist_keine_waechterquelle(self):
+        with mit_einstellungen(dienst_ordner=DIENST):
+            self.assertFalse(vk.is_graph_note(DIENST + "/Notiz.md"))
+            self.assertTrue(vk.is_graph_note(DIENST + "X/Notiz.md"))
+            # die manuelle Quellregel von link bleibt unveraendert: Dienst ist dort weiter Quelle
+            self.assertTrue(vk.is_source(DIENST + "/Notiz.md"))
+        self.assertTrue(vk.is_graph_note(DIENST + "/Notiz.md"))  # ohne Einstellung nichts dienstlich
+
+    def test_graph_note_nicht_ausserhalb_des_vaults(self):
+        for rel in ["../Fremd.md", "A/../../Fremd.md", "/abs/Fremd.md", ""]:
+            self.assertFalse(vk.is_graph_note(rel), rel)
+        self.assertTrue(vk.is_graph_note("A/B/Notiz.md"))
+
+    def test_graph_note_kanonische_schreibweisen(self):
+        for rel in ["./memory/A.md", "./Index.md", "./06 Archiv/A.md", "memory//A.md", "X/./SDD-Ledger/A.md",
+                    "./X/kopie_a//A.md", "./03 Bereiche/_Vorlage.md"]:
+            self.assertFalse(vk.is_graph_note(rel), rel)
+        for rel in ["./03 Bereiche/Notizen/A.md", "03 Bereiche//Notizen/A.md", "./X/kopie.md"]:
+            self.assertTrue(vk.is_graph_note(rel), rel)
+        self.assertEqual(vk.kanonisch("./a//b/./c.md"), "a/b/c.md")
+        self.assertIsNone(vk.kanonisch("./"))
+        with mit_einstellungen(dienst_ordner=DIENST):
+            for rel in ["./" + DIENST + "/A.md", "02 Projekte//Dienst/A.md"]:
+                self.assertFalse(vk.is_graph_note(rel), rel)
+            self.assertTrue(vk.is_graph_note("./" + DIENST + "X/A.md"))
+
+    def test_dienstordner_schreibweisen_werden_kanonisiert(self):
+        for einstellung in [DIENST, "./" + DIENST, "02 Projekte//Dienst", DIENST + "/", "./02 Projekte//Dienst//"]:
+            with mit_einstellungen(dienst_ordner=einstellung):
+                for rel in [DIENST + "/A.md", "./" + DIENST + "/A.md", DIENST + "/x/B.md"]:
+                    self.assertFalse(vk.is_graph_note(rel), (einstellung, rel))
+                    self.assertTrue(vk.is_dienst(rel), (einstellung, rel))
+                for rel in [DIENST + "X/A.md", "02 Projekte/Andere/A.md"]:
+                    self.assertTrue(vk.is_graph_note(rel), (einstellung, rel))
+                    self.assertFalse(vk.is_dienst(rel), (einstellung, rel))
+
+    def test_dienstordner_mit_slash_punkt_sperrt_entitaet_und_person(self):
+        d = self.bau({DIENST + "/Tau.md": ent("werkzeug"), NOTIZ: FM + "Tau und Kappa.\n",
+                      DIENST + "/N.md": FM + "Sigma Müller nutzt Kappa.\n"})
+        with mit_einstellungen(dienst_ordner="./" + DIENST):
+            v = vk.load_vault(d)
+            self.assertEqual(vk.link_note(v, NOTIZ, set())[0], FM + "Tau und [[Kappa]].\n")
+            self.assertEqual(vk.link_note(v, DIENST + "/N.md", set())[0], FM + "Sigma Müller nutzt [[Kappa]].\n")
+
+    def test_dienstordner_nicht_kanonisierbar_bricht_ab(self):
+        d = self.bau({NOTIZ: FM + "Kappa.\n"})
+        for einstellung in ["../Dienst", "/abs/Dienst", DIENST + "/../x"]:
+            with mit_einstellungen(dienst_ordner=einstellung):
+                with self.assertRaises(vl.EinstellungsFehler):
+                    vk.is_graph_note("A/B.md")
+                err = io.StringIO()
+                with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(vk.main(["link", "--vault", d, "--alle"]), 2)
+                self.assertIn("dienst_ordner", err.getvalue())
+                with open(os.path.join(d, NOTIZ), encoding="utf-8") as fh:
+                    self.assertEqual(fh.read(), FM + "Kappa.\n")  # nichts geschrieben
+        with mit_einstellungen(dienst_ordner=DIENST):  # Gegenrichtung: gueltiger Wert laeuft
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(vk.main(["link", "--vault", d, "--alle"]), 0)
+
+    def test_ausgeschlossene_entitaet_ist_kein_linkziel(self):
+        for ordner in ["SDD-Ledger", "X/SDD-Ledger", "kopie_probe", "06 Archiv", "Briefings", "memory"]:
+            ziel = ordner + "/Tau.md"
+            d = self.bau({ziel: ent("werkzeug"), NOTIZ: FM + "Tau und Kappa.\n"})
+            v = vk.load_vault(d)
+            self.assertEqual(vk.link_note(v, NOTIZ, set())[0], FM + "Tau und [[Kappa]].\n", ordner)
+        # Gegenrichtung: gleicher Name in einem erlaubten Ordner wird verlinkt
+        d = self.bau({"03 Bereiche/Tools/Tau.md": ent("werkzeug"), NOTIZ: FM + "Tau und Kappa.\n"})
+        self.assertEqual(vk.link_note(vk.load_vault(d), NOTIZ, set())[0], FM + "[[Tau]] und [[Kappa]].\n")
+
+    def test_dienst_entitaet_ist_kein_linkziel(self):
+        ziel = DIENST + "/Tau.md"
+        d = self.bau({ziel: ent("werkzeug"), NOTIZ: FM + "Tau und Kappa.\n"})
+        with mit_einstellungen(dienst_ordner=DIENST):
+            self.assertEqual(vk.link_note(vk.load_vault(d), NOTIZ, set())[0], FM + "Tau und [[Kappa]].\n")
+        # ohne konfigurierten Dienstordner ist dieselbe Datei ein normales Ziel
+        self.assertEqual(vk.link_note(vk.load_vault(d), NOTIZ, set())[0], FM + "[[Tau]] und [[Kappa]].\n")
+
+    def test_lint_l1_vermisst_keinen_link_zu_ausgeschlossener_entitaet(self):
+        d = self.bau({"SDD-Ledger/Tau.md": ent("werkzeug"), "kopie_x/Ypsilon.md": ent("werkzeug"),
+                      DIENST + "/Zeta.md": ent("werkzeug"),
+                      NOTIZ: FM + "Tau, Ypsilon, Zeta und Kappa.\n"})
+        with mit_einstellungen(dienst_ordner=DIENST):
+            g = vl.analyse(d, datetime.date(2026, 12, 15))["graph"]
+        self.assertEqual(g["L1_regel"], "verknuepfen")
+        self.assertEqual([(f["note"], f["entity"]) for f in g["L1"] if f["note"] == NOTIZ], [(NOTIZ, KAPPA)])
+
     def test_mask_gleiche_laenge_und_umbrueche(self):
         t = FM + "a `b` c\n\n    code\n> zitat\n%% k\nk %%\n<!-- h -->\nx [[y]] #tag a/b kappa.io\n"
         m = vk.mask(t)
@@ -280,7 +385,8 @@ class Link(Basis):
         p = os.path.join(d, "n.md")
         with open(p, "w", encoding="utf-8") as fh:
             fh.write("neu von Hand\n")
-        self.assertFalse(vk.write_note(p, "alt\n", "verlinkt\n"))
+        with self.assertRaises(vk.SchreibKonflikt):
+            vk.write_note(p, "alt\n", "verlinkt\n")
         with open(p, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), "neu von Hand\n")
 
@@ -329,19 +435,565 @@ class Link(Basis):
         with open(p, encoding="utf-8") as fh:
             self.assertEqual(fh.read(), "alt\n")
 
-    def test_write_note_behaelt_inode(self):
+    def test_write_note_tauscht_atomar(self):
         d = self.tmp()
-        p = os.path.join(d, "n.md")
-        with open(p, "w", encoding="utf-8") as fh:
-            fh.write("alter, laengerer Inhalt\n")
-        ino = os.stat(p).st_ino
-        t = self.tmp()
-        with mock.patch.object(tempfile, "tempdir", t):
-            self.assertTrue(vk.write_note(p, "alter, laengerer Inhalt\n", "neu\n"))
-        self.assertEqual(os.listdir(t), [], "Sicherungskopie nach Erfolg nicht entfernt")
-        self.assertEqual(os.stat(p).st_ino, ino)
-        with open(p, encoding="utf-8") as fh:
-            self.assertEqual(fh.read(), "neu\n")
+        p = Path(d, "n.md")
+        p.write_bytes(b"alte Fassung\n")
+        alt = vk.lesestand(str(p))
+        self.assertTrue(vk.write_note(str(p), "alte Fassung\n", "neu\n", alt))
+        self.assertNotEqual(p.stat().st_ino, alt.ino)
+        self.assertEqual(p.read_bytes(), b"neu\n")
+        self.assertEqual(os.listdir(d), ["n.md"])
+
+    def test_write_note_drei_argumente_tauscht_und_behaelt_modus(self):
+        d = self.tmp()
+        p = Path(d, "n.md")
+        p.write_bytes(b"alt\n")
+        os.chmod(p, 0o640)
+        ino = p.stat().st_ino
+        self.assertTrue(vk.write_note(str(p), "alt\n", "neu\n"))
+        self.assertNotEqual(p.stat().st_ino, ino)
+        self.assertEqual(p.stat().st_mode & 0o777, 0o640)
+        self.assertEqual(p.read_bytes(), b"neu\n")
+        self.assertEqual(os.listdir(d), ["n.md"])
+
+    def _xattr(self, *args):
+        return subprocess.run(["/usr/bin/xattr", *args], capture_output=True, text=True, check=True).stdout
+
+    def test_write_note_erhaelt_erstelldatum_und_xattr(self):
+        d = self.tmp()
+        p = Path(d, "n.md")
+        p.write_bytes(b"alt\n")
+        alt_ns = 1_600_000_000_123_456_789  # 2020: mtime vor birthtime setzt auch birthtime zurueck (macOS)
+        os.utime(p, ns=(alt_ns, alt_ns))
+        os.utime(p)  # mtime wieder jetzt, birthtime bleibt 2020
+        wert = "Probe " + chr(0xE4) + chr(0x2713)
+        self._xattr("-w", "de.test.probe", wert, str(p))
+        vorher = p.stat()
+        self.assertLess(vorher.st_birthtime, 1_700_000_000)
+        self.assertTrue(vk.write_note(str(p), "alt\n", "neu\n"))
+        nachher = p.stat()
+        self.assertNotEqual(nachher.st_ino, vorher.st_ino)
+        self.assertEqual(nachher.st_birthtime, vorher.st_birthtime)
+        self.assertIn("de.test.probe", self._xattr(str(p)).split())
+        self.assertEqual(self._xattr("-p", "de.test.probe", str(p)).rstrip("\n"), wert)
+        self.assertEqual(p.read_bytes(), b"neu\n")
+        self.assertGreaterEqual(nachher.st_mtime_ns, vorher.st_mtime_ns)  # mtime nicht zurueckgedreht
+
+    def test_metadaten_scheitern_schreibt_trotzdem_mit_warnung(self):
+        d = self.tmp()
+        p = Path(d, "n.md")
+        p.write_bytes(b"alt\n")
+
+        def kaputt(quelle, ziel):
+            raise OSError(45, "Operation not supported")
+        err = io.StringIO()
+        with mock.patch.object(vk, "_metadaten_uebernehmen", kaputt), contextlib.redirect_stderr(err):
+            self.assertTrue(vk.write_note(str(p), "alt\n", "neu\n"))
+        self.assertEqual(p.read_bytes(), b"neu\n")
+        self.assertEqual(os.listdir(d), ["n.md"])
+        zeilen = err.getvalue().strip().splitlines()
+        self.assertEqual(len(zeilen), 1, err.getvalue())
+        self.assertIn("Warnung", zeilen[0])
+
+    def test_instabile_notiz_wird_nicht_geschrieben(self):
+        """Fix 1 Befund 2 (P12): Notiz, die beim Laden wechselte, bekommt keinen Stand und wird in diesem
+        Lauf nie geschrieben, auch wenn sie danach gleich aussieht."""
+        d = self.bau({NOTIZ: FM + "Kappa\n"})
+        s = os.path.join(self.tmp(), "s.json")
+        p = Path(d, NOTIZ)
+        echt = vk.lesestand
+
+        def wackelt(path):
+            if path.endswith("Test.md"):
+                raise vk.StandInstabil("Datei aenderte sich beim Lesen")
+            return echt(path)
+        with mock.patch.object(vk, "lesestand", wackelt):
+            v = vk.load_vault(d)
+        self.assertNotIn(NOTIZ, v.staende)
+        self.assertEqual(v.texts[NOTIZ], FM + "Kappa\n")  # Text fuer Vorschau bleibt
+        st = p.stat()
+        os.utime(p, ns=(st.st_mtime_ns, st.st_mtime_ns + 3_000_000_000))  # nur mtime geaendert
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            ok, ch, fehler = vk.link_and_record(v, NOTIZ, vk.sperre_load(s), s, False)
+        self.assertFalse(ok)
+        self.assertEqual(fehler, "nicht geschrieben")
+        self.assertEqual(ch, [])  # Fix-Runde 2: uebersprungen vor jeder Link- und Sperrberechnung
+        self.assertEqual(p.read_bytes(), (FM + "Kappa\n").encode())
+        self.assertEqual(len(err.getvalue().strip().splitlines()), 1, err.getvalue())
+        self.assertIn("nicht stabil lesbar", err.getvalue())
+        self.assertNotIn(NOTIZ, vk.sperre_load(s)["notes"])
+        # Gegenrichtung: stabil geladen wird geschrieben
+        ok, _ch, fehler = vk.link_and_record(vk.load_vault(d), NOTIZ, vk.sperre_load(s), s, False)
+        self.assertTrue(ok, fehler)
+        self.assertEqual(p.read_bytes(), (FM + "[[Kappa]]\n").encode())
+
+    def test_ausgeschlossene_notizen_werden_nicht_gelesen(self):
+        """Fix 1 Befund 3: Ausschluss vor Inhaltszugriff; Quellen und Linkziele werden gelesen."""
+        aus = ["06 Archiv/B.md", "SDD-Ledger/T.md", "kopie_x/N.md", "memory/A.md", "Briefings/X.md",
+               "X/SDD-Ledger/Tau.md"]
+        files = {NOTIZ: FM + "Kappa\n"}
+        files.update({r: FM + "Kappa " + chr(0xFC) + "\n" for r in aus})
+        d = self.bau(files)
+        gelesen = []
+        os_open, b_open = os.open, open
+
+        def zaehl_os(pfad, *a, **kw):
+            gelesen.append(os.fspath(pfad))
+            return os_open(pfad, *a, **kw)
+
+        def zaehl_open(pfad, *a, **kw):
+            gelesen.append(os.fspath(pfad) if not isinstance(pfad, int) else "")
+            return b_open(pfad, *a, **kw)
+        with mock.patch("os.open", zaehl_os), mock.patch("builtins.open", zaehl_open):
+            v = vk.load_vault(d)
+        for r in aus:
+            self.assertNotIn(os.path.join(d, r), gelesen, r)
+            self.assertEqual(v.texts[r], "")
+            self.assertNotIn(r, v.staende)
+        # Gegenrichtung: Quelle und Entitaet (Linkziel) gelesen, Verlinken wie bisher
+        self.assertIn(os.path.join(d, NOTIZ), gelesen)
+        self.assertIn(os.path.join(d, KAPPA), gelesen)
+        self.assertIn(KAPPA, v.ents)
+        self.assertEqual(vk.link_note(v, NOTIZ, set())[0], FM + "[[Kappa]]\n")
+
+    def test_symlink_wird_nicht_beschrieben(self):
+        """Fix 1 Befund 4: Notiz als symbolischer Link: Verweis und Ziel bleiben, eine Meldung."""
+        ziel = Path(self.tmp(), "echt.md")
+        ziel.write_bytes((FM + "Kappa\n").encode())
+        d = self.bau({NB + "Anker.md": FM + "x\n"})
+        p = Path(d, NOTIZ)
+        os.symlink(ziel, p)
+        with self.assertRaises(OSError):
+            vk.lesestand(str(p))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertFalse(vk.write_note(str(p), FM + "Kappa\n", FM + "[[Kappa]]\n"))
+        self.assertTrue(p.is_symlink())
+        self.assertEqual(ziel.read_bytes(), (FM + "Kappa\n").encode())
+        self.assertEqual(len(err.getvalue().strip().splitlines()), 1, err.getvalue())
+        self.assertIn("symbolischer Link", err.getvalue())
+        # ueber den Bestandsaufrufer CLI link: uebersprungen mit Logzeile, Exit 0
+        s = os.path.join(self.tmp(), "s.json")
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"AUTO_LINK_SPERRE": s}), contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(err):
+            self.assertEqual(vk.main(["link", "--vault", d, NOTIZ]), 0)
+        self.assertTrue(p.is_symlink())
+        self.assertEqual(ziel.read_bytes(), (FM + "Kappa\n").encode())
+        self.assertIn("symbolischer Link", err.getvalue())
+        self.assertEqual(sorted(os.listdir(p.parent)), ["Anker.md", "Test.md"])
+        # Gegenrichtung: dieselbe Notiz als regulaere Datei wird geschrieben
+        p.unlink()
+        p.write_bytes((FM + "Kappa\n").encode())
+        with mock.patch.dict(os.environ, {"AUTO_LINK_SPERRE": s}), contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(vk.main(["link", "--vault", d, NOTIZ]), 0)
+        self.assertEqual(p.read_bytes(), (FM + "[[Kappa]]\n").encode())
+
+    def test_langer_notizname_kurzer_tempname(self):
+        p = Path(self.tmp(), "a" * 250 + ".md")
+        p.write_bytes(b"alt")
+        temp = Path(vk._temp_name(str(p)))
+        self.assertEqual(temp.parent, p.parent)
+        self.assertTrue(temp.name.startswith("."))
+        self.assertLess(len(temp.name), 64)
+        self.assertTrue(vk.write_note(str(p), "alt", "neu"))
+        self.assertEqual(p.read_bytes(), b"neu")
+
+    def test_lesefehler_nach_tausch_erhaelt_beide_fassungen(self):
+        p = Path(self.tmp(), "n.md")
+        p.write_bytes(b"alt")
+        lesen = vk.lesestand
+        err = io.StringIO()
+
+        def nachpruefung(pfad):
+            if pfad != str(p):
+                raise OSError(5, "EIO")
+            return lesen(pfad)
+
+        with mock.patch.object(vk, "lesestand", nachpruefung), contextlib.redirect_stderr(err), \
+                mock.patch.object(vk, "_tauschen", wraps=vk._tauschen) as tausch:
+            self.assertFalse(vk.write_note(str(p), "alt", "neu"))
+        self.assertEqual(tausch.call_count, 1)
+        sicherung = Path(tausch.call_args.args[0])
+        self.assertEqual((p.read_bytes(), sicherung.read_bytes()), (b"neu", b"alt"))
+        self.assertIn(str(sicherung), err.getvalue())
+        self.assertIn("EIO", err.getvalue())
+        self.assertNotIn("verworfen", err.getvalue())
+        self.assertNotIn("nicht geschrieben", err.getvalue())
+        self.assertIn("bereits getauscht", err.getvalue())
+
+    def test_lesefehler_vor_tausch_ist_fehler_kein_konflikt(self):
+        """Fix 1 Befund 5: EIO bei der Pruefung vor dem Tausch ist ein Schreibfehler (False, eine Zeile);
+        echte Abweichung (verschwunden, wechselnd) bleibt SchreibKonflikt."""
+        for fehler, konflikt in ((OSError(5, "Eingabe-/Ausgabefehler"), False),
+                                 (vk.StandInstabil(35, "Datei aenderte sich beim Lesen"), True),
+                                 (FileNotFoundError(2, "fehlt"), True)):
+            d = self.tmp()
+            p = Path(d, "n.md")
+            p.write_bytes(b"Kappa\n")
+            alt = vk.lesestand(str(p))
+
+            def kaputt(path):
+                raise fehler
+            err = io.StringIO()
+            with self.subTest(fehler=type(fehler).__name__), mock.patch.object(vk, "lesestand", kaputt), \
+                    contextlib.redirect_stderr(err):
+                if konflikt:
+                    with self.assertRaises(vk.SchreibKonflikt):
+                        vk.write_note(str(p), "Kappa\n", "[[Kappa]]\n", alt)
+                    self.assertEqual(err.getvalue(), "")
+                else:
+                    self.assertFalse(vk.write_note(str(p), "Kappa\n", "[[Kappa]]\n", alt))
+                    self.assertEqual(len(err.getvalue().strip().splitlines()), 1, err.getvalue())
+                    self.assertNotIn("verworfen", err.getvalue())
+                self.assertEqual(p.read_bytes(), b"Kappa\n")
+                self.assertEqual(os.listdir(d), ["n.md"])
+
+    def test_nicht_verarbeitbar_beruehrt_sperrliste_nie(self):
+        """Fix-Runde 2: ausgeschlossene, instabile und Symlink-Notizen werden bei expliziter CLI-Auswahl
+        uebersprungen, bevor Sperren berechnet werden: Sperrdatei bytegleich, kein sperre_save, Notiz
+        unveraendert. Gegenrichtung: dieselbe Lage in einer normalen Notiz wird verarbeitet."""
+        ausserhalb = Path(self.tmp(), "echt.md")
+        ausserhalb.write_bytes((FM + "Kappa hier.\n").encode())
+        symlink = NB + "L.md"
+        faelle = [("ausgeschlossen", "kopie_x/N.md"), ("instabil", NOTIZ), ("symlink", symlink)]
+        for art, rel in faelle:
+            with self.subTest(art):
+                files = {NOTIZ: FM + "Kappa hier.\n", "kopie_x/N.md": FM + "Kappa hier.\n"}
+                d = self.bau(files)
+                if art == "symlink":
+                    os.symlink(ausserhalb, os.path.join(d, symlink))
+                s = os.path.join(self.tmp(), "s.json")
+                # Kappa war gesetzt und fehlt im (leeren oder ungeprueften) Text: wuerde nach "gesperrt" wandern
+                vk.sperre_save({"version": 1, "notes": {rel: {"gesetzt": [KAPPA], "gesperrt": []}}}, s)
+                vorher = Path(s).read_bytes()
+                notiz_vorher = Path(d, rel).read_bytes()
+                echt = vk.lesestand
+
+                def wackelt(path):
+                    if art == "instabil" and path.endswith("Test.md"):
+                        raise vk.StandInstabil("Datei aenderte sich beim Lesen")
+                    return echt(path)
+                err = io.StringIO()
+                with mock.patch.dict(os.environ, {"AUTO_LINK_SPERRE": s}), \
+                        mock.patch.object(vk, "lesestand", wackelt), \
+                        mock.patch.object(vk, "_sperre_veroeffentlichen",  # einzige Veroeffentlichung
+                                          wraps=vk._sperre_veroeffentlichen) as save, \
+                        contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                    self.assertEqual(vk.main(["link", "--vault", d, rel]), 0)
+                save.assert_not_called()
+                self.assertEqual(Path(s).read_bytes(), vorher)
+                self.assertEqual(Path(d, rel).read_bytes(), notiz_vorher)
+                if art == "ausgeschlossen":
+                    self.assertEqual(err.getvalue(), "")
+                else:
+                    self.assertIn("nicht stabil lesbar" if art == "instabil" else "symbolischer Link",
+                                  err.getvalue())
+        # Gegenrichtung: normale Notiz, gleiche Lage: Kappa wird gesperrt und gespeichert
+        d = self.bau({NOTIZ: FM + "Kappa hier.\n"})
+        s = os.path.join(self.tmp(), "s.json")
+        vk.sperre_save({"version": 1, "notes": {NOTIZ: {"gesetzt": [KAPPA], "gesperrt": []}}}, s)
+        with mock.patch.dict(os.environ, {"AUTO_LINK_SPERRE": s}), \
+                mock.patch.object(vk, "_sperre_veroeffentlichen", wraps=vk._sperre_veroeffentlichen) as save, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(vk.main(["link", "--vault", d, NOTIZ]), 0)
+        save.assert_called()
+        self.assertEqual(vk.sperre_load(s)["notes"][NOTIZ]["gesperrt"], [KAPPA])
+
+    def test_symlink_wird_beim_laden_nicht_gelesen(self):
+        """Fix-Runde 2 (B4): kein Inhaltszugriff auf Symlink oder Ziel; das Ziel wird keine Entitaet."""
+        ziel = Path(self.tmp(), "Tau.md")
+        ziel.write_text(ent("werkzeug"), encoding="utf-8")
+        rel = "03 Bereiche/Tools/Tau.md"
+        d = self.bau({NOTIZ: FM + "Tau und Kappa.\n"})
+        os.makedirs(os.path.join(d, "03 Bereiche/Tools"))
+        os.symlink(ziel, os.path.join(d, rel))
+        gelesen = []
+        os_open, b_open = os.open, open
+
+        def zaehl_os(pfad, *a, **kw):
+            gelesen.append(os.fspath(pfad))
+            return os_open(pfad, *a, **kw)
+
+        def zaehl_open(pfad, *a, **kw):
+            gelesen.append(os.fspath(pfad) if not isinstance(pfad, int) else "")
+            return b_open(pfad, *a, **kw)
+        with mock.patch("os.open", zaehl_os), mock.patch("builtins.open", zaehl_open):
+            v = vk.load_vault(d)
+        self.assertNotIn(os.path.join(d, rel), gelesen)
+        self.assertNotIn(str(ziel), gelesen)
+        self.assertNotIn(rel, v.ents)
+        self.assertEqual(v.texts[rel], "")
+        self.assertEqual(v.nicht_verarbeitbar[rel], "symbolischer Link")
+        self.assertIn(os.path.join(d, NOTIZ), gelesen)  # Gegenrichtung: regulaere Quelle gelesen
+        self.assertEqual(vk.link_note(v, NOTIZ, set())[0], FM + "Tau und [[Kappa]].\n")
+        # Gegenrichtung: als regulaere Datei ist Tau eine Entitaet und Linkziel
+        os.unlink(os.path.join(d, rel))
+        shutil.copy(ziel, os.path.join(d, rel))
+        self.assertEqual(vk.link_note(vk.load_vault(d), NOTIZ, set())[0], FM + "[[Tau]] und [[Kappa]].\n")
+
+    def test_nur_mtime_geaendert_verwirft(self):
+        p = Path(self.tmp(), "n.md")
+        p.write_bytes(b"Kappa\n")
+        alt = vk.lesestand(str(p))
+        os.utime(p, ns=(alt.mtime_ns, alt.mtime_ns + 2_000_000_000))
+        with mock.patch.object(vk, "_tauschen", wraps=vk._tauschen) as tausch:
+            with self.assertRaises(vk.SchreibKonflikt) as cm:
+                vk.write_note(str(p), "Kappa\n", "[[Kappa]]\n", alt)
+        tausch.assert_not_called()  # Pruefung vor dem Tausch greift, nicht erst die Nachpruefung
+        self.assertIn(vk.GRUND_KONFLIKT, str(cm.exception))
+        self.assertEqual(p.read_bytes(), b"Kappa\n")
+        self.assertEqual(os.listdir(p.parent), ["n.md"])
+
+    def test_ersatz_mit_gleichen_bytes_verwirft(self):
+        p = Path(self.tmp(), "n.md")
+        p.write_bytes(b"Kappa\n")
+        alt = vk.lesestand(str(p))
+        neu = p.with_name("ersatz")
+        neu.write_bytes(alt.raw)
+        os.utime(neu, ns=(alt.mtime_ns, alt.mtime_ns))
+        os.replace(neu, p)
+        self.assertFalse(vk.unveraendert(str(p), alt))
+        with self.assertRaises(vk.SchreibKonflikt):
+            vk.write_note(str(p), "Kappa\n", "[[Kappa]]\n", alt)
+        self.assertEqual(p.read_bytes(), b"Kappa\n")
+
+    def test_unveraendert_gleich_und_verschwunden(self):
+        p = Path(self.tmp(), "n.md")
+        p.write_bytes(b"Kappa\n")
+        alt = vk.lesestand(str(p))
+        self.assertTrue(vk.unveraendert(str(p), alt))
+        p.unlink()
+        self.assertFalse(vk.unveraendert(str(p), alt))
+
+    def test_lesestand_wechselnder_stand_meldet_nur_diese_datei(self):
+        p = Path(self.tmp(), "n.md")
+        p.write_bytes(b"Kappa\n")
+        echt = os.fstat
+        zaehler = []
+
+        def wackelt(fd):
+            st = echt(fd)
+            zaehler.append(1)
+            if len(zaehler) == 2:  # zweiter fstat nach dem Lesen: andere mtime
+                return os.stat_result((st.st_mode, st.st_ino, st.st_dev, st.st_nlink, st.st_uid, st.st_gid,
+                                       st.st_size, st.st_atime, st.st_mtime + 1, st.st_ctime))
+            return st
+        with mock.patch.object(vk.os, "fstat", wackelt):
+            with self.assertRaises(vk.StandInstabil) as cm:
+                vk.lesestand(str(p))
+        self.assertIn("beim Lesen", str(cm.exception))
+        self.assertIsInstance(cm.exception, OSError)
+
+    def test_load_vault_speichert_stand_und_ueberspringt_wackelnde_datei(self):
+        zwei = NB + "Zwei.md"
+        d = self.bau({NOTIZ: FM + "Kappa\r\nmehr\r\n", zwei: FM + "Rho GmbH\n"})
+        v = vk.load_vault(d)
+        st = v.staende[NOTIZ]
+        self.assertEqual(st.raw, Path(d, NOTIZ).read_bytes())
+        self.assertEqual(st.ino, Path(d, NOTIZ).stat().st_ino)
+        self.assertEqual(v.texts[NOTIZ], vl.read(os.path.join(d, NOTIZ)))
+        echt = vk.lesestand
+
+        def wackelt(path):
+            if path.endswith("Zwei.md"):
+                raise vk.StandInstabil("Datei aenderte sich beim Lesen")
+            return echt(path)
+        with mock.patch.object(vk, "lesestand", wackelt):
+            v = vk.load_vault(d)
+        self.assertIn(NOTIZ, v.staende)
+        self.assertNotIn(zwei, v.staende)
+        self.assertEqual(v.texts[zwei], FM + "Rho GmbH\n")
+
+    def test_vault_ohne_staende_bleibt_konstruierbar(self):
+        v = vk.Vault("/x", {}, {}, None, {})
+        self.assertEqual(v.staende, {})
+        with self.assertRaises(Exception):
+            vk.Dateistand(b"", 0, 0, 0).raw = b"x"  # unveraenderlich
+
+    def test_fremdschreiben_zwischen_pruefung_und_rename(self):
+        p = Path(self.tmp(), "n.md")
+        p.write_bytes(b"Kappa\n")
+        alt = vk.lesestand(str(p))
+        fremd = b"Kappa mit vollstaendigem fremdem Schluss.\n"
+        tauschen = vk._tauschen
+        aufrufe = []
+
+        def konkurrenz(temp, ziel):
+            if not aufrufe:
+                Path(ziel).write_bytes(fremd)
+            aufrufe.append((temp, ziel))
+            return tauschen(temp, ziel)
+
+        # P4 (Festlegung Lead): Konflikt ist eine Ausnahme, kein False; die Meldung schreibt der Aufrufer.
+        with mock.patch.object(vk, "_tauschen", konkurrenz):
+            with self.assertRaises(vk.SchreibKonflikt) as cm:
+                vk.write_note(str(p), "Kappa\n", "[[Kappa]]\n", alt)
+        self.assertTrue(aufrufe)
+        self.assertEqual(p.read_bytes(), fremd)
+        self.assertIn("verworfen", str(cm.exception))
+        self.assertEqual(os.listdir(p.parent), ["n.md"])
+
+    def test_fremdersatz_zwischen_pruefung_und_rename(self):
+        """Fremder Ersatz per rename (neue Inode, wie Obsidian) kurz vor dem Tausch: Fremdfassung bleibt."""
+        p = Path(self.tmp(), "n.md")
+        p.write_bytes(b"Kappa\n")
+        alt = vk.lesestand(str(p))
+        fremd = b"Kappa, von Obsidian ersetzt.\n"
+        tauschen = vk._tauschen
+        aufrufe = []
+
+        def konkurrenz(temp, ziel):
+            if not aufrufe:
+                ersatz = Path(ziel).with_name("ersatz")
+                ersatz.write_bytes(fremd)
+                os.replace(ersatz, ziel)
+            aufrufe.append((temp, ziel))
+            return tauschen(temp, ziel)
+        with mock.patch.object(vk, "_tauschen", konkurrenz):
+            with self.assertRaises(vk.SchreibKonflikt):
+                vk.write_note(str(p), "Kappa\n", "[[Kappa]]\n", alt)
+        self.assertEqual(p.read_bytes(), fremd)
+        self.assertEqual(os.listdir(p.parent), ["n.md"])
+
+    def test_zweite_konkurrenz_behaelt_beide_fassungen(self):
+        """Aendert sich das Ziel nach dem Tausch erneut, wird nicht zurueckgetauscht und nichts geloescht:
+        die verdraengte Fremdfassung bleibt unter dem gemeldeten Sicherungspfad."""
+        p = Path(self.tmp(), "n.md")
+        p.write_bytes(b"Kappa\n")
+        alt = vk.lesestand(str(p))
+        fremd1, fremd2 = b"erste fremde Fassung\n", b"zweite fremde Fassung\n"
+        tauschen = vk._tauschen
+        aufrufe = []
+
+        def konkurrenz(temp, ziel):
+            if not aufrufe:
+                Path(ziel).write_bytes(fremd1)
+            aufrufe.append((temp, ziel))
+            r = tauschen(temp, ziel)
+            if len(aufrufe) == 1:
+                ersatz = Path(ziel).with_name("ersatz")
+                ersatz.write_bytes(fremd2)
+                os.replace(ersatz, ziel)
+            return r
+        with mock.patch.object(vk, "_tauschen", konkurrenz):
+            with self.assertRaises(vk.SchreibKonflikt) as cm:
+                vk.write_note(str(p), "Kappa\n", "[[Kappa]]\n", alt)
+        self.assertEqual(len(aufrufe), 1)
+        self.assertEqual(p.read_bytes(), fremd2)
+        rest = [n for n in os.listdir(p.parent) if n != "n.md"]
+        self.assertEqual(len(rest), 1)
+        sicherung = os.path.join(p.parent, rest[0])
+        self.assertEqual(Path(sicherung).read_bytes(), fremd1)
+        self.assertIn(sicherung, str(cm.exception))
+        self.assertTrue(rest[0].startswith(".") and not rest[0].endswith(".md"), rest[0])
+
+    def test_tauschen_tauscht_inodes_auf_diesem_dateisystem(self):
+        d = self.tmp()
+        a, b = Path(d, "a"), Path(d, "b")
+        a.write_bytes(b"A")
+        b.write_bytes(b"B")
+        ia, ib = a.stat().st_ino, b.stat().st_ino
+        vk._tauschen(str(a), str(b))
+        self.assertEqual((a.read_bytes(), b.read_bytes()), (b"B", b"A"))
+        self.assertEqual((a.stat().st_ino, b.stat().st_ino), (ib, ia))
+        with self.assertRaises(OSError):
+            vk._tauschen(str(Path(d, "fehlt")), str(b))  # Tausch braucht beide Dateien
+
+    def test_ohne_tauschunterstuetzung_abbruch_mit_fehler(self):
+        d = self.tmp()
+        p = Path(d, "n.md")
+        p.write_bytes(b"alt\n")
+        err = io.StringIO()
+        with mock.patch.object(vk.sys, "platform", "linux"), contextlib.redirect_stderr(err):
+            self.assertFalse(vk.write_note(str(p), "alt\n", "neu\n"))
+        self.assertEqual(p.read_bytes(), b"alt\n")
+        self.assertEqual(os.listdir(d), ["n.md"])
+        self.assertEqual(len(err.getvalue().strip().splitlines()), 1, err.getvalue())
+        self.assertIn("nicht unterst", err.getvalue())
+
+    def test_tauschfehler_erhaelt_original(self):
+        d = self.tmp()
+        p = Path(d, "n.md")
+        p.write_bytes(b"alt Kappa\n")
+        ino = p.stat().st_ino
+
+        def kaputt(temp, ziel):
+            raise OSError(5, "Eingabe-/Ausgabefehler")
+        err = io.StringIO()
+        with mock.patch.object(vk, "_tauschen", kaputt), contextlib.redirect_stderr(err):
+            self.assertFalse(vk.write_note(str(p), "alt Kappa\n", "alt [[Kappa]]\n"))
+        self.assertEqual(p.read_bytes(), b"alt Kappa\n")
+        self.assertEqual(p.stat().st_ino, ino)
+        self.assertEqual(os.listdir(d), ["n.md"])
+        self.assertEqual(len(err.getvalue().strip().splitlines()), 1, err.getvalue())
+
+    def test_cli_konkurrenz_meldet_verworfen_und_behaelt_fremdfassung(self):
+        """Bestandsaufrufer CLI link faengt SchreibKonflikt: eine stderr-Zeile, Exit 0, not_written,
+        Fremdfassung bleibt, Sperrzustand nicht gespeichert."""
+        d = self.bau({NOTIZ: FM + "Kappa\n"})
+        p = Path(d, NOTIZ)
+        fremd = (FM + "Kappa und ein fremder Schluss" + chr(0xE4) + ".\n").encode("utf-8")
+        tauschen = vk._tauschen
+        aufrufe = []
+
+        def konkurrenz(temp, ziel):
+            if not aufrufe:
+                Path(ziel).write_bytes(fremd)
+            aufrufe.append(1)
+            return tauschen(temp, ziel)
+        s = os.path.join(self.tmp(), "s.json")
+        js = os.path.join(self.tmp(), "out.json")
+        err = io.StringIO()
+        with mock.patch.dict(os.environ, {"AUTO_LINK_SPERRE": s}), mock.patch.object(vk, "_tauschen", konkurrenz), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            self.assertEqual(vk.main(["link", "--vault", d, "--json", js, NOTIZ]), 0)
+        self.assertEqual(p.read_bytes(), fremd)
+        zeilen = err.getvalue().strip().splitlines()
+        self.assertEqual(len(zeilen), 2, err.getvalue())  # Meldung + "1 Notizen nicht geschrieben"
+        self.assertIn(vk.GRUND_KONFLIKT, zeilen[0])
+        self.assertEqual(zeilen[1], "1 Notizen nicht geschrieben")
+        with open(js, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["not_written"], [NOTIZ])
+        self.assertEqual(vk.sperre_load(s)["notes"].get(NOTIZ, {}).get("gesetzt", []), [])
+        self.assertEqual(sorted(os.listdir(p.parent)), ["Test.md"])
+
+    def test_link_and_record_konflikt_und_schreibfehler_getrennt(self):
+        """P4 beide Richtungen: SchreibKonflikt -> Grund verworfen, False aus write_note -> nicht geschrieben."""
+        d = self.bau({NOTIZ: FM + "Kappa\n"})
+        s = os.path.join(self.tmp(), "s.json")
+        for wirkung, grund in ((vk.SchreibKonflikt(vk.GRUND_KONFLIKT), vk.GRUND_KONFLIKT),
+                               (lambda *a: False, "nicht geschrieben")):
+            v = vk.load_vault(d)
+            err = io.StringIO()
+            with mock.patch.object(vk, "write_note", side_effect=wirkung) as wn, contextlib.redirect_stderr(err):
+                ok, ch, fehler = vk.link_and_record(v, NOTIZ, vk.sperre_load(s), s, False)
+            self.assertFalse(ok)
+            self.assertEqual(fehler, grund)
+            # Task 4: Unter der Sperre neu geladen; der vorab geladene Stand ist nur Erwartung, also
+            # gleicher (nicht derselbe) Stand als 4. Argument.
+            self.assertEqual(wn.call_args.args[3], v.staende[NOTIZ])
+            if grund == vk.GRUND_KONFLIKT:
+                self.assertEqual(len(err.getvalue().strip().splitlines()), 1, err.getvalue())
+                self.assertIn(vk.GRUND_KONFLIKT, err.getvalue())
+
+    def test_veralteter_ladestand_wird_verworfen(self):
+        """Aendert sich die Notiz zwischen load_vault und Schreiben (gleiche Bytes, neue mtime), wird
+        nicht geschrieben: kein nachtraegliches Ermitteln der mtime vor dem Schreiben."""
+        d = self.bau({NOTIZ: FM + "Kappa\n"})
+        s = os.path.join(self.tmp(), "s.json")
+        v = vk.load_vault(d)
+        p = Path(d, NOTIZ)
+        st = vk.lesestand(str(p))
+        os.utime(p, ns=(st.mtime_ns, st.mtime_ns + 3_000_000_000))
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            ok, _ch, fehler = vk.link_and_record(v, NOTIZ, vk.sperre_load(s), s, False)
+        self.assertFalse(ok)
+        self.assertEqual(fehler, vk.GRUND_KONFLIKT)
+        self.assertEqual(p.read_bytes(), (FM + "Kappa\n").encode())
+        self.assertIn("verworfen", err.getvalue())
 
     def test_keine_quelle_kontext_und_wurzeldateien(self):
         for rel in ["00 Kontext/Claude.MD/History/2026-10-02.md", "00 Kontext/Claude.MD/Changelog.md",
@@ -412,25 +1064,21 @@ print(open(p, encoding="utf-8").read() == old)
         self.assertEqual(len(r.stderr.strip().splitlines()), 1, r.stderr)
         self.assertEqual(os.listdir(t), [], "Sicherung nach gelungenem Zurueckschreiben nicht entfernt")
 
-    def test_write_note_zurueckschreiben_scheitert_sicherung_bleibt(self):
-        d, t = self.tmp(), self.tmp()
-        p = os.path.join(d, "n.md")
-        with open(p, "w", encoding="utf-8") as fh:
-            fh.write("alt Kappa\n")
+    def test_temp_schreibfehler_laesst_original_und_keine_reste(self):
+        d = self.tmp()
+        p = Path(d, "n.md")
+        p.write_bytes(b"alt Kappa\n")
+        ino = p.stat().st_ino
 
         def kaputt(fh, data):
             raise OSError(5, "Eingabe-/Ausgabefehler")
         err = io.StringIO()
-        with mock.patch.object(vk, "_write_all", kaputt), mock.patch.object(tempfile, "tempdir", t), \
-                contextlib.redirect_stderr(err):
-            self.assertFalse(vk.write_note(p, "alt Kappa\n", "alt [[Kappa]]\n"))
-        sicherungen = os.listdir(t)
-        self.assertEqual(len(sicherungen), 1)
-        bak = os.path.join(t, sicherungen[0])
-        with open(bak, encoding="utf-8") as fh:
-            self.assertEqual(fh.read(), "alt Kappa\n")
-        self.assertEqual(len(err.getvalue().strip().splitlines()), 1)
-        self.assertIn(bak, err.getvalue())
+        with mock.patch.object(vk, "_write_all", kaputt), contextlib.redirect_stderr(err):
+            self.assertFalse(vk.write_note(str(p), "alt Kappa\n", "alt [[Kappa]]\n"))
+        self.assertEqual(p.read_bytes(), b"alt Kappa\n")
+        self.assertEqual(p.stat().st_ino, ino)
+        self.assertEqual(os.listdir(d), ["n.md"])
+        self.assertEqual(len(err.getvalue().strip().splitlines()), 1, err.getvalue())
 
     def test_cli_eine_stderr_zeile_je_notiz(self):
         d = self.bau({NOTIZ: FM + "Kappa\n"})
@@ -638,7 +1286,8 @@ class Zeilenenden(Basis):
 
     def test_crlf_geaendert_seit_lesen(self):
         p = self.datei(b"anders\r\n")
-        self.assertFalse(vk.write_note(p, "alt\n", "neu\n"))
+        with self.assertRaises(vk.SchreibKonflikt):
+            vk.write_note(p, "alt\n", "neu\n")
         self.assertEqual(self.bytes_(p), b"anders\r\n")
 
     def test_crlf_ueber_cli(self):
@@ -705,7 +1354,7 @@ class Sperrfrist(Basis):
                 ok, changes, grund = self.mit_obergrenze(
                     lambda: vk.link_and_record(v, NOTIZ, {}, pfad, False))
         self.assertFalse(ok)
-        self.assertTrue(changes)
+        self.assertEqual(changes, [])  # Fix-Runde 1 (I3): ohne Sperre keine Berechnung aus dem Vorab-Stand
         self.assertIn("Sperre belegt", grund)
         self.assertNotIn("nicht schreibbar", grund)
         self.assertEqual(self.lies(d), vorher)
@@ -825,14 +1474,24 @@ class Sperrfrist(Basis):
         self.assertIs(lk, vk.SPERRE_BELEGT)
         self.assertEqual(len(versuche), 1)
 
-    def test_belegte_sperre_ohne_arbeit_meldet_nichts(self):
+    def test_belegte_sperre_meldet_immer_fehler(self):
+        """Fix-Runde 1 (I3, ersetzt test_belegte_sperre_ohne_arbeit_meldet_nichts): Der vorab geladene
+        Vault ist nur Erwartung. Ohne Sperre wird daraus nichts berechnet; belegte Sperre ist immer ein
+        Fehler, auch wenn der vorab geladene Text keine Arbeit zeigte, die Notiz inzwischen aber schon."""
         d = self.bau({NOTIZ: FM + "Nichts zu verlinken.\n"})
         v = vk.load_vault(d)
+        with open(os.path.join(d, NOTIZ), "w", encoding="utf-8") as fh:
+            fh.write(FM + "Jetzt mit Kappa.\n")
         pfad = self.sperrpfad()
+        err = io.StringIO()
         with mock.patch.dict(os.environ, {"VERKNUEPFEN_SPERRFRIST": "0.3"}):
-            with self.fremd_gehalten(pfad):
-                erg = self.mit_obergrenze(lambda: vk.link_and_record(v, NOTIZ, {}, pfad, False))
-        self.assertEqual(erg, (False, [], None))
+            with self.fremd_gehalten(pfad), contextlib.redirect_stderr(err):
+                ok, ch, grund = self.mit_obergrenze(lambda: vk.link_and_record(v, NOTIZ, {}, pfad, False))
+        self.assertEqual((ok, ch), (False, []))
+        self.assertIsNotNone(grund, "belegte Sperre still als 'nichts zu tun' gemeldet")
+        self.assertIn("Sperre belegt", grund)
+        self.assertEqual(len(err.getvalue().strip().splitlines()), 1)
+        self.assertEqual(self.lies(d), (FM + "Jetzt mit Kappa.\n").encode())
 
     def test_freie_sperre_greift_sofort(self):
         pfad = self.sperrpfad()
@@ -1162,6 +1821,27 @@ class Vorschau(Basis):
         with open(js, encoding="utf-8") as fh:
             cli = json.load(fh)["changes"]
         self.assertEqual(({c["note"] for c in got}, {c["note"] for c in cli}), ({self.DREI}, {self.DREI}))
+
+    def test_kaputte_sperre_lint_vorschau_dry_run_ohne_kopie_und_warnung(self):
+        d = self.bau({NOTIZ: FM + "Kappa hier.\n"})
+        for weg in ("Lint", "Vorschau", "dry-run"):
+            with self.subTest(weg=weg):
+                pfad = Path(self.tmp(), "sperre.json")
+                pfad.write_bytes(b"{")
+                err = io.StringIO()
+                with mock.patch.dict(os.environ, {"AUTO_LINK_SPERRE": str(pfad)}), \
+                        contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+                    if weg == "Lint":
+                        graph = vl.analyse(d, datetime.date(2026, 12, 18))["graph"]
+                        self.assertEqual(graph["L1_regel"], "verknuepfen")
+                        self.assertTrue(graph["L1"])
+                    elif weg == "Vorschau":
+                        self.assertTrue(vk.vorschau(vk.load_vault(d)))
+                    else:
+                        self.assertEqual(vk.main(["link", "--vault", d, "--dry-run", "--alle"]), 0)
+                self.assertEqual(list(pfad.parent.glob(pfad.name + ".kaputt-*")), [])
+                self.assertEqual(err.getvalue(), "")
+                self.assertEqual(pfad.read_bytes(), b"{")
 
     def test_vorschau_schreibt_nichts(self):
         d = self.vault()
