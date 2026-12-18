@@ -3,7 +3,7 @@ tags:
   - claude-code
   - retro
 status: aktiv
-aktualisiert: 2026-11-27
+aktualisiert: 2026-12-16
 source: claude
 chat_url: unbekannt
 ---
@@ -11,6 +11,11 @@ chat_url: unbekannt
 # Retro-Log Arbeitsweise Claude Code
 
 Datierte Eintraege, was an Regeln oder Settings geaendert wurde, warum, und ob es gewirkt hat. Neueste Eintraege oben.
+
+## 2026-12-16 – Direkte Umsetzung oder SDD
+
+Kleine, risikoarme Änderungen, Texte, Prototypen und Experimente werden kurz geplant, direkt umgesetzt und getestet. Anschließend prüft die andere Modellfamilie. Für neue Apps, größere Funktionen, Architekturänderungen, Datenbankmigrationen, komplexe Änderungen über mehrere Dateien oder hohe Fehlerkosten gilt SDD. Die Planpflicht bleibt bestehen.
+Bei der [[2026-12-16 Codex volle Rechte#7. Gegenprüfung durch Codex am 16.12.2026|Korrektur der Commit-Regel]] hat Codex den Fehler mit einem Regressionstest reproduziert und behoben. Opus hat die Änderung unabhängig geprüft. Ein Zeit- oder Kostenvorteil wurde nicht gemessen. [[00 Kontext/Claude.MD/Changelog|Regeländerung vom 16.12.2026 (5)]].
 
 ## 2026-11-26 Limit ausreizen bis zum Reset: Effort max, Fable als Lead überall
 
@@ -218,6 +223,12 @@ Die Sollkurve hat das Limit gehalten, aber zur falschen Zeit gebremst: früh in 
 | 2026-11-06 | Website Live-Bühne: Umsetzung Tasks 1 bis 10 in fünf Läufen sdd-aufgabe (Umsetzer, task-reviewer, agy-Linse, Fix-Runden), danach Tasks 11 bis 15 per Einzel-Dispatch (Gelb) | Planumsetzung | wf_f350b768-9bb, wf_38711100-5ce, wf_a48ad29c-2d9, wf_c4ed2387-388, wf_a8a2806d-9b2 | nicht gemessen (totalTokens zusammen 5,62 Mio. sind keine Output-Tokens; 40 Agenten, Opus/xhigh wegen Sub-Agent-Schub bis 08:00; Wochenstand 90 % → Reset → 15 % um 13:30) | Satz vom Start: je Task Umsetzer, Review und agy in fester Schleife bis zum Halt; das ist solo laut Zählweise. Über solo hinaus: nichts, was die Zählweise wertet. Drei Halte zur Entscheidung (Task 2, 5, 8 → R8, R9/R10, R13) hätte solo genauso gebracht. Kosten: Lauf 1 brauchte 5,1 h für 2 Tasks, weil `pruefe_seite.sh` im geteilten WebKit hängt (danach R7); der Einzel-Dispatch ab Task 11 kostete je Task rund 1 Wochenpunkt bei gleichem Ablauf. | kein Workflow-Mehrwert; Einzel-Dispatch reicht für Planumsetzung |
 | 2026-12-01 | [[GTA 6 Erklärkanal - PMO HUB]] Walkthrough Etappe 1, Task 8 bis 12 je als Lauf von `sdd-aufgabe` (Umsetzer Opus oder Sonnet, Review Fable oder Opus, agy bis Task 9) | Planumsetzung | wf_e0c903a7-90c, wf_188e58c1-79f, wf_35b892b6-f57, wf_b3aeb432-e04, wf_0c1b0eb5-56c, wf_949223b2-29a | nicht gemessen (subagent_tokens rund 3,5 Mio. sind keine Output-Tokens; 19 Agenten; Wochenstand 82 → 90 % samt Gegenprüfung des Plans, drei direkten Umsetzern, einem direkten Review und Task 13 beim Lead) | Satz vom Start: dieselbe Kette aus Umsetzer, Review und agy wie solo, nur ohne Lead-Kontext und ohne Aufsicht über Nacht. Über solo hinaus nichts am Output. Der Halt bei needs-ruling kam verlässlich (Task 9: Band der Schwelle, Bögen ohne Höhengrenze). Grenze: Nach BLOCKED des Umsetzers (Task 12) kennt das Skript nur „fortsetzen“ ohne Erstreview, Fortsetzung und Review liefen deshalb direkt. agy fiel ab Task 10 aus (Modellkennung ungültig). | kein Mehrwert über solo; trägt als Nachtlauf |
 | 2026-12-05 | [[GTA 6 Erklärkanal - PMO HUB]] Walkthrough Etappe 2a, Task 6 bis 11 je als Lauf von `sdd-aufgabe` (Umsetzer Opus oder Sonnet, Review Fable, agy nur bis Task 8, danach aus wegen Gemini-Wochenrest) | Planumsetzung | wf_58656f6f-d8b (T6), wf_8f576665-71b (T7, mit dem Lead-Prozess abgebrochen), wf_965b6e1c-791 (T7), wf_607a01b5-434 (T8), wf_65021d21-ce3 (T8 Fix), wf_6f084b53-44e (T9), wf_dce04427-bf7 (T10), wf_1862dab4-a1a (T10 Fix), wf_f7287f69-91b (T11a), wf_8a46c486-b64 (T11), wf_5200ef8c-46a (T11 Fix) | nicht gemessen (subagent_tokens sind keine Output-Tokens; die letzten drei Läufe 0,92 + 0,52 + 0,44 Mio.; Wochenstand über 11a und 11 von 21 auf 24 %) | Satz vom Start: dieselbe Kette aus Umsetzer und Review wie solo, nur als feste Schleife ohne Zutun des Leads. Über solo hinaus nichts: Alle Befunde, die den Output änderten (zuletzt I1 Messablauf viermal und I2 doppelte Randbild-Regel in Task 11, behoben in 6ce9376), kamen vom einzelnen Fable-Reviewer, der zu solo zählt. Kosten der Hülle: rund 50k Lead-Kontext je Lauf, höchstens zwei Läufe je Sitzung, drei Übergaben am 04.12.; ein Lauf starb mit dem Lead-Prozess und fiel eine Stunde lang nicht auf. | kein Mehrwert über solo; der Ablauf trägt, kostet aber Lead-Kontext |
+| 2026-12-07 | [[SAIN - PMO HUB]] Schnellere Suche in `enthaelt`, ein Task als erster Lauf von `sdd-aufgabe` mit Codex als Umsetzer (Review Opus, agy ausgefallen: Guthaben leer) | Planumsetzung | wf_15030d34-cf9 | nicht gemessen (subagent_tokens 238k sind keine Output-Tokens; 3 Agenten, 31 min, 0 Ausfälle) | Satz vom Start: Codex baut, task-reviewer und agy prüfen, Fix-Runden ohne Zutun des Leads. Über solo hinaus nichts: Der einzige Befund, der den Output änderte (20-kB-Test prüfte nur false gegen false, behoben in ebc68b5, Gegentest 808 Issues rot), kam vom task-reviewer, der zu solo zählt. Codex konnte in der Sandbox nicht committen (index.lock), der Aufrufer committete. | kein Mehrwert über solo; Ersparnis durch Codex erst nach 2 bis 3 Plänen per budget-kurve bewerten |
+| 2026-12-07 | [[SAIN - PMO HUB]] Zurückgestellte Test-Minors vom 30.11. (N1, T4b, T1a, T1b), zwei Läufe von `sdd-aufgabe` mit Codex (Review Opus, agy Gemini) | Planumsetzung | wf_0a0c173c-027 (T1), wf_184d03d3-d5d (T2) | nicht gemessen (subagent_tokens 210k + 262k sind keine Output-Tokens; je 3 Agenten, 21 + 19 min, 0 Ausfälle, 0 Fix-Runden) | Satz vom Start: Codex baut, task-reviewer und die andere Modellfamilie prüfen, Fix-Runden ohne Zutun des Leads. Über solo hinaus nichts: Die Befunde, die den Output änderten (T1: defer vor async let, Gegenprobe an falscher Stelle; T2: Spiegel bei gescheitertem Speichern nach Sicherung, ungetestetes hinweisArtGespeichert, leer-grüner Folgetick), kamen vom task-reviewer und wurden vom Lead behoben (9b611f5, 4fbf9d1). Codex-Sandbox öffnet keine Unix-Sockets, der Aufrufer fuhr die Tests. | kein Mehrwert über solo; Minors behebt am günstigsten der Lead statt einer Fix-Runde |
+| 2026-12-08 | PS5-Indie-Spiel Alpha Tasks 1–4: je Task sdd-aufgabe (Codex bzw. umsetzer, task-reviewer, Codex-Linse nur in Task 1) plus Lead-Restrunden | Planumsetzung | wf_c87e6f3c-fc7, wf_36891a46-c12, wf_d763822f-277, wf_5afb1404-b0a, wf_72ffbbe9-6ce, wf_ad083318-c58, wf_b529964d-a31 | nicht gemessen (subagent_tokens rund 1,8 Mio. sind keine Output-Tokens) | Satz vom Start: getrennte Prüfung durch task-reviewer und Codex plus automatische Fix-Runden. Alles davon zählt laut Zählweise zu solo; wertvolle Funde (tests.sh meldet grün bei Ladefehler, Profil kurz unspielbar, Euro- statt Vorgangszähler, Zeitschwellen nach Anhalten) kamen vom task-reviewer. Codex ab Nachmittag im Limit. | kein Workflow-Mehrwert über solo, Ablauf trägt |
+| 2026-12-13 | Abnahme Reviews zu Codex: `sdd-aufgabe` Standard und `a.datengrenze: true` an Probe-Task (div mit ValueError) | Abnahme | wf_635ebba5-329, wf_28bb1809-765 | 39.337 (28.538 + 10.799; 8 + 2 Agenten, 6,6 und 1,8 min) | Satz vom Start: Trail beweist, welche Rollen bauen und prüfen. Geliefert: Standard nur `codex` als Prüfer (4×), Fix 3 auf Opus; Datengrenze nur `task-reviewer` Opus. Kein Mehrwert am Code (Probe-Task); Nebenbefund: `codex` lässt drei Fix-Runden über Berichtsbelege laufen, obwohl der Code ab Runde 0 stimmte. | lohnt als Abnahme, sonst nicht nötig |
+| 2026-12-14 | FCC-Agent: Abnahmen 1–10 (Plan-Tasks 9–18) per `sdd-aufgabe` je Task, Umsetzer Opus bzw. Sonnet, Prüfer nur task-reviewer (Datengrenze), dazu Abschlussreview | Planumsetzung | wf_9a527ccb-a5c, wf_33a27cd1-067, wf_e6635f17-73a, wf_9421e39e-3c8, wf_7b1a38df-3ec, wf_18794ce5-eb0, wf_49128106-38b, wf_8befc57a-882, wf_4ef11a66-9fa, wf_0f3c8c77-a9e, wf_9a8621a5-a1e, wf_bfed26a1-143, wf_dad7a7cc-916, wf_c9c4238e-91b, wf_82586b33-7ba, wf_1d967d44-e95 | nicht gemessen (subagent_tokens zusammen rund 4,9 Mio., keine Output-Tokens) | Satz vom Start: je Task Umsetzer und Review in fester Schleife, laut Zählweise solo. Über solo hinaus: nichts, was die Zählweise wertet. Die wertvollen Funde kamen aus den Echtmessungen der Abnahmen (CLAUDE.md-Leck A3, role=system-Turn A9) und aus task-reviewer (Locale-Leck A2, Sachwort-Lesen A4, Spec-Abweichung A6). | kein Workflow-Mehrwert; Ablauf trägt, fortsetzen nach needs-ruling sechsmal sauber |
+| 2026-12-15 | Anbieter und FCC: Abschlussrunde in 4 Paketen plus Abschluss-Fix per `sdd-aufgabe` (Astra baut, Opus prüft) | Planumsetzung | wf_5f536515-82d, wf_e6b01e79-e55, wf_e467dd41-a36, wf_0e07b8e4-d5a, wf_3ec267b6-753 (wf_25df5d53-932 beim Prozessneustart ohne Wirkung gestorben) | Aufrufer Sonnet 5.610–7.688, Reviews Opus 21.462–46.206 Output je Lauf; Codex gesamt 122.809–198.309 je Lauf | Satz vom Start: Astra baut, Opus prüft aus der anderen Familie, laut Zählweise solo. Über solo hinaus: nichts. Die wertvollen Funde kamen aus den Task-Reviews (TOML-Array, sameFile, gebundene IDE-Clients) und dem getrennten Abschlussreview (FCC-Tokens im Claude-Tageszähler, Windows-Marker). | kein Workflow-Mehrwert; alle 5 Läufe ohne Fix-Schleife freigegeben, fortsetzen trug die Fix-Runde |
 
 ## 2026-10-22 ~/[[AGENTS]].md entfernt, Opus-Effort wieder high
 
@@ -745,3 +756,44 @@ Fall, fuer den ein Kill-Switch da ist.
 ### Messung
 
 - Nach zwei Wochen (18.12.): `pkill-sperre.log` lesen. Gibt es Fehlalarme (harmloser Befehl gesperrt), Muster nachschärfen; gibt es weitere Sitzungsenden mit `reason: other` im Pulk (`~/.claude/cockpit/clear-log.jsonl`), Ursache suchen.
+- 18.12. (Kontext-Diät): ein Fehlalarm. Gesperrt wurde ein Bash-Aufruf, der nur ein Python-Skript per Heredoc schrieb; das Wort stand als Text in einem Ersatzstring. Ausweg: Skript per Write anlegen. Schärfen: Muster nur auf Befehlsstellen prüfen, nicht auf Heredoc-Inhalt. Log noch nicht vollständig ausgewertet.
+
+## 2026-12-18 – Kontext-Diät: Startkontext 75k gemessen, Codex-Spiegel und MEMORY.md
+
+### Änderung
+
+- `~/AGENTS.md` (Codex-Spiegel der CLAUDE.md, 21 KB, rund 7k Token) umbenannt in `~/AGENTS.codex-home.md`. Claude Code lädt die Datei als Projektanweisung, sobald eine Sitzung in `~` startet. Dritte Rückkehr: entfernt am 22.10. und 11.11., seit 07.12. aber bewusst als Codex-Fassung gepflegt (`erinnerung-modellregeln.py`, Archiv `2026-12-07-AGENTS-2`). Ob die Umbenennung bleibt, ist offen.
+- `memory/MEMORY.md`: 30 überlange Hinweiszeilen gekürzt, 19,6 → 16,6 KB, alle 144 Links erhalten, gestrichene Details per Skript in den Zieldateien nachgewiesen. Sicherung `~/.claude/backups/2026-12-18-kontext-diaet/`.
+- `~/.claude/CLAUDE.md` aufgeteilt (Freigabe Nyko 18.12., Punkte 1 bis 6): SDD-Rollenfolge, Abschlussreview, Workflow-Argumente und Messauftrag nach `SDD-Rollenfolge.md`, Skill-Lifecycle nach `03 Bereiche/Skills/Skill-Lifecycle.md`, Schätzwerte und Budget-Planwerte nach `Output-Kennzahlen.md`, je wortgleich (Skriptprüfung 0 fehlende Zeilen, Codex: keine Regel verloren). 22,9k → 18,2k Zeichen, rund 1,4k Token. Vorfassung `History/2026-12-18-4`.
+- Neuer Hook `~/.claude/hooks/claude-md-version.py` (PreToolUse und PostToolUse, Edit|Write|MultiEdit, Timeout 10 s) ersetzt den Versionierungs-Ablauf: Archiv vor, Macbook-Kopie nach jedem Schreiben; Changelog bleibt Handarbeit. Codex-Review: ein Important (Zeitfenster verlor die Zwischenfassung einer zweiten Sitzung), behoben über ein Fenster je `session_id`, Gegentest rot gegen das alte Verhalten. Test 13/13.
+- Anlass: `/context` beim Start 75,2k, davon 22,6k Memory files.
+
+### Erkenntnisse
+
+- „MCP tools (deferred)“ (339k) zählt nicht zum Kontext, nur die Werkzeugnamen stehen drin (higgsfield mit 232 Namen rund 2–3k). Skills (5k) und Agents (3,5k) sind schon ausgereizt.
+- Die Vault-CLAUDE.md (16 KB, rund 5k) lädt nach, sobald ein Werkzeug eine Datei im Vault liest. Memory files stiegen in der Sitzung von 22,6k auf 33,8k; rund 6k davon sind ungeklärt.
+- Eine eingefügte `/context all`-Ausgabe kostet rund 8k, ein Bildschirmfoto reicht.
+- `@import` spart nichts, importierte Dateien laden sofort mit. Sparen geht nur über Laden bei Bedarf (Skill, Verweis).
+
+### Erwartung
+
+- Rund 8k weniger Startkontext in Sitzungen unter `~`.
+
+### Messung
+
+- Nächste frische Sitzung in `~`: `/context`, Memory files ohne `~/AGENTS.md`. Taucht die Datei ein viertes Mal auf, Schreiber suchen.
+
+## 2026-12-15 – Prüfer-Messlatte: „keine Befunde“ ist gültig
+
+### Änderung
+
+- `~/.claude/fremdmodelle/vorlagen/task-review.md` und `rereview.md`, `~/.claude/agents/nyko/task-reviewer.md` und `skeptiker.md`: Ein Review ohne Befunde gilt als gutes Ergebnis. Critical/Important nur mit konkretem Fehlerszenario im echten Betrieb, Form und Belege im Bericht sind Minor (Ausnahme Datengrenze, Löschen, fremde Dateien). Re-Review urteilt nur über die Befundliste und Brüche durch den Fix, keine neue Suche. Inhalt vor Form. Sicherung der alten Fassungen: `~/.local/share/sdd-vault-waechter/backup-pruefer/`.
+- Anlass: Plan Vault-Wächter, Task 1. Die Fix-Runden 2 und 3 drehten sich nur um Formales (Befehlsform eines roten Testlaufs, eine Grenze, die der Lead selbst erst in Runde 2 festgelegt hatte). Codex nannte F3 selbst „inhaltlich erfüllt“, durfte es nach der Vorlage aber nicht freigeben. Nyko: Prüfer gehen davon aus, dass sie etwas finden müssen. Freigabe Nyko am 15.12.
+
+### Erwartung
+
+- Weniger Fix-Runden je Task (Task 1: 3 Runden, Task 2: 2), ohne dass echte Fehler durchrutschen.
+
+### Messung
+
+- Ab Task 3 des Plans Vault-Wächter: Runden je Task und Anteil Minor im Ledger `~/.local/share/sdd-vault-waechter/progress.md` zählen. Das Abschlussreview zeigt, ob etwas durchgerutscht ist.

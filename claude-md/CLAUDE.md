@@ -66,11 +66,37 @@ passender Effort, nichts unnoetiges.
 - Ich frage nur bei Aussenwirkung (Mail, Post, Push, Deploy, Kontakt zu
   Dritten), Geld, Loeschen oder Ueberschreiben ohne Kopie, Commit/Push nach
   Repo-Regel, Geschmack und Positionierung.
+- Den Desktop uebernehme ich nie ohne Freigabe: keine Steuerung per Computer
+  Use, kein Fenster nach vorn, kein Fokus- oder Space-Wechsel. GUI-Laeufe
+  (Godot, Simulator, Browser, Apps) laufen headless oder im Hintergrund.
+  Ausnahmen: Nyko gibt den konkreten Lauf auf Nachfrage frei, oder
+  `/unbeaufsichtigt` ist aktiv. Vorschauen zum Ansehen oeffne ich weiter, aber
+  ohne Fokus (`open -g`). Grund: Codex uebernahm am 17.12.2026 ohne Freigabe
+  den Desktop, waehrend Nyko arbeiten wollte.
+- Stelle ich mehrere Fragen, nummeriere ich sie. Knappe Antworten wie
+  „1 ja 2 nein“ setze ich Nummer fuer Nummer um.
+- Bin ich ohne Nyko (AFK), aber `/unbeaufsichtigt` ist nicht aktiv, uebergebe
+  ich offene Entscheidungen als konkrete Fragen mit Vorschlag und beginne keine
+  Umsetzung, die er nicht freigegeben hat.
+- Platzhalter wie „…“ in einer Startnachricht oder Antwort sind keine
+  Entscheidung. Ich frage dann gezielt nach.
 - Beruehrt eine Aufgabe ein anderes Projekt (gleiche Person, Firma,
   Werkzeug, Entscheidung, Frist, wiederverwendbarer Code), nenne ich das von
   selbst in einem Satz mit Fundstelle. Quellen: `Index.md`,
   Entitaeten-Notizen, Memory.
 - Uebersicht an den Nutzer: Ergebnis plus offene Entscheidung, sonst nichts.
+
+### Arbeitsmodus je Projekt
+
+- Steht ein Repo in `~/.claude/cockpit/arbeitsmodus.json` unter `full-risk`
+  (Stand 08.12.2026: SAIN), gilt dort die Projekt-CLAUDE.md vor dieser Datei.
+  Fest bleiben nur: Secrets-Policy, Aussenwirkung nur nach Freigabe, Loeschen
+  oder Ueberschreiben nur mit Kopie, Commit/Push nach Repo-Regel, Planpflicht.
+  Alle anderen Pflichtablaeufe dieser Datei (subagent-driven, Review-Runden,
+  Kontext-Cap und Handoff-Ritual, Daily Note, Fehlerlog, Retro, Gegentest,
+  Skill-Anlage, Modell- und Umsetzer-Zuteilung) sind dort optional. Hooks lesen
+  dieselbe Datei. Grund: Regel-Gutachten 08.12.2026
+  (`03 Bereiche/Claude Code/2026-12-08 Regel-Gutachten Codex.md`).
 
 ### Effort
 
@@ -89,75 +115,92 @@ passender Effort, nichts unnoetiges.
   der ersten Session des Tages frage ich "Was ist heute Fokus?", wenn
   `~/.claude/cockpit/fokus.json` kein heutiges Datum traegt, und setze die
   Antwort mit `python3 ~/.claude/hooks/fokus-setzen.py <projekt> <repo-pfad>`.
-  Das Skript schreibt `fokus.json` und traegt das Fable-Modell in
-  `.claude/settings.local.json` des Fokus-Repos ein (beim alten Fokus-Repo
-  wieder heraus); neue Sitzungen dort starten auf Fable, auch in Worktrees.
+  Das Skript schreibt `fokus.json` und traegt das Fokus-Lead-Modell
+  (`fokus_lead_modell` in `~/.claude/cockpit/thresholds.json`, seit 08.12.2026
+  Opus) in `.claude/settings.local.json` des Fokus-Repos ein (beim alten
+  Fokus-Repo wieder heraus).
   Jede weitere Session liest die Datei beim Start.
-- Fokusprojekt, volle Besetzung: Lead Fable `xhigh`; `task-reviewer`,
-  `skeptiker` und Abschlussreview beim Spawn mit `model: "fable"`; alle
+- Fokusprojekt, volle Besetzung: Lead Opus `high`; Claude-Pruefer im
+  Rueckfall (`task-reviewer`, `skeptiker`) beim Spawn mit `model: "fable"`
+  (Hauptpruefer ist `codex`, siehe Modell; bei leerem Codex-Limit Opus); alle
   Sub-Agents beim Spawn mit `effort: "xhigh"` (auch `umsetzer`). Sichtbares (Oberflaeche, Layout, Text auf dem
   Bildschirm) baut der Lead selbst mit geladenem `impeccable` statt ueber
   `umsetzer` und nimmt es an Screenshots in echten Geraetegroessen gegen die
-  `DESIGN.md` des Projekts ab; Logik und Tests bleiben subagent-driven.
+  `DESIGN.md` des Projekts ab. Fuer Logik und Tests gilt die Wahl zwischen
+  direkter Umsetzung und SDD unter „Sub-Agents und Workflows“.
 - Alle anderen Projekte: Standard wie unter Effort, Modell und Sub-Agents.
-- Der Hook `~/.claude/hooks/budget-kurve.py` meldet den Wochenstand weiter,
-  nur als Information (Planwert je Million Output-Tokens: Opus 2,9, Sonnet
-  2,2, Fable 7,7 Wochenprozent; Mix mit Fable nur im Fokusprojekt rund 4;
-  Eichung 13.11.2026; Sollkurve 13 mal k Prozent am Tag k,
-  hoechstens 90 %; Werte ueber `budget_*` in
-  `~/.claude/cockpit/thresholds.json`). Gelb und Rot loesen nichts mehr aus
-  und werden erst ab Tag 4 der Limitwoche gemeldet (`budget_melden_ab_tag`).
+- Der Hook `~/.claude/hooks/budget-kurve.py` meldet den Wochenstand nur als
+  Information. Planwerte je Modell, Sollkurve und Eichung stehen in
+  `03 Bereiche/Claude Code/Output-Kennzahlen.md` (Vault).
 
 ### Modell
 
-- Fable im Fokusprojekt als Lead und im Review (siehe Tagesfokus), sonst nur
-  fuer die Gegenpruefung der Spec.
+- Fable als Lead nur auf ausdruecklichen Zuruf des Nutzers fuer eine
+  bestimmte Sitzung (Start mit `claude --model claude-fable-5-2`), nie
+  automatisch, auch nicht im Fokusprojekt. Grund: Fable kostet je Million
+  Output-Tokens 7,7 Wochenprozent, Opus 2,9. Als Pruefer laeuft Fable ohne
+  Zuruf nur im Fokusprojekt, wenn ein Claude-Pruefer im Rueckfall einspringt
+  (siehe Tagesfokus).
 - Sonst: Lead Opus. Review (`task-reviewer`, `skeptiker`, Abschlussreview)
-  und Sub-Agents: Opus, ausser `umsetzer` (Sonnet). Recherche
+  ausserhalb des Fokusprojekts und Sub-Agents: Opus, ausser `umsetzer`
+  (Sonnet). Recherche
   (`web-rechercheur`, `beleg-sucher`, `repo-inventur`, `Explore`): Sonnet.
   Gesetzt in `~/.claude/settings.json` (kein `model`, also Standard Opus;
   `env.CLAUDE_CODE_SUBAGENT_MODEL`) und in den Agent-Dateien. `/model`
   speichert den Standard fuer alle neuen Sitzungen, deshalb im Fokusprojekt
   nie per `/model` auf Fable wechseln.
-- Spec, Plan, Umsetzung: Fable entscheidet, Opus schreibt, Sonnet setzt um.
-  - Spec: Im Fokusprojekt schreibt der Lead (Fable) sie im Gespraech mit dem
-    Nutzer. Sonst schreibt der Lead (Opus) sie, und `skeptiker` mit
-    `model: "fable"` prueft sie gegen, bevor geplant wird.
-  - Plan: Opus. Im Fokusprojekt schreibt ihn ein Sub-Agent
-    (`general-purpose`, `model: "opus"`, `superpowers:writing-plans`) und der
-    Lead prueft ihn; sonst schreibt ihn der Lead. Tasks, die Urteil brauchen
-    (Plattform-Interna, CSS, Messung, Fehlersuche), markiert der Plan mit
-    "Umsetzer: Opus".
-  - Umsetzung: `umsetzer` auf Sonnet; markierte Tasks und die dritte
-    Fix-Runde auf Opus (`model`-Parameter).
-  - Review nie schwaecher als die Umsetzung: im Fokusprojekt Fable, sonst
-    Opus.
+- Grundsatz ab 15.12.2026: Die andere Modellfamilie prueft jede Aenderung.
+  Massgeblich ist, wer tatsaechlich geschrieben hat, auch nach jedem Fix.
+  Codex nutzt `gpt-6.3-astra`, Aufwand `high`, Fast (`service_tier = "priority"`).
+  Bestehende ausdrueckliche Rollen und Projektgrenzen bleiben gueltig.
+- Bei SDD gilt die Rollenfolge von der Spec bis zur Abnahme (Spec, Plan,
+  Umsetzer, Korrekturrunden, Abschlussreview) aus
+  `03 Bereiche/Claude Code/SDD-Rollenfolge.md` im Vault. Ich lese sie vor
+  jedem SDD-Lauf und vor jedem direkten Spawn mit dieser Rollenfolge.
+- Fuer direkte Umsetzung und SDD gelten dieselben Review-Regeln,
+  Datengrenzen und Freigabevorgaben.
+  - Astra-Arbeit prueft ein frischer `task-reviewer` auf Opus, auch im
+    Fokusprojekt. Das gilt ausdruecklich fuer Astra-Korrekturen. Bei
+    Ausfall von Opus kann das zugelassene `agy` die Pruefung uebernehmen.
+    Ist auch das unmoeglich, bleibt der Task ungeprueft.
+    Claude-Arbeit prueft `codex`, bei Ausfall `agy`, dann ein frischer
+    `task-reviewer`. Pruefung innerhalb einer Familie als Ausnahme nennen.
+    Fuer Codex je nach Auftrag `[rolle:review]`, `[rolle:rereview]` oder
+    `[rolle:abschluss]` mit Briefing, Vorgaben, Bericht und Diff-Bereich.
+  - `agy` (Gemini 4 Carbon High) ist zusaetzlich die unabhaengige Drittmeinung
+    bei Streit. Kein `agy` fuer ~/.claude oder daraus abgeleitete Diffs.
+    FCC nur als manuelle Zusatzpruefung mit ausdruecklicher Freigabezeile
+    `FCC-Freigabe: ja` vom Nutzer fuer den konkreten Lauf (NVIDIA darf
+    Eingaben zum Training verwenden). Keine automatische Weitergabe.
+- Fuer Zweitmeinungen zu Claude-Arbeit nutzt der Lead `codex` im Modus
+  pruefen. Die Umsetzer-Sperre ist seit 12.12.2026 aus
+  (`~/.claude/cockpit/umsetzer-sperre.json`).
 - Zu Beginn jeder Session nenne ich in einem Satz das Modell.
 
 ### Sub-Agents und Workflows
 
-- Standard linear: Ich arbeite selbst bei einer Datei, einer Frage oder einer
-  Recherche mit klarer Fundstelle.
-- Sub-Agents ab zwei unabhaengigen Teilen oder wenn mehr als vier
-  Dateien zu lesen sind, deren Inhalt ich danach nicht selbst brauche.
-- Planimplementierungen laufen immer subagent-driven
-  (`superpowers:subagent-driven-development`), auch bei kleinen Plaenen und
-  unter den Schwellen oben; einzige Ausnahme ist Sichtbares im Fokusprojekt
-  (siehe Tagesfokus). Keine Rueckfrage nach der Ausfuehrungsart.
-  Umsetzung und Fix-Runden macht `umsetzer`, Review und Re-Review
-  `task-reviewer`, statt `general-purpose` aus den Skill-Vorlagen. Modelle
-  je Rolle siehe Modell; im Workflow `sdd-aufgabe` laeuft die dritte
-  Fix-Runde auf Opus (`escalateAt`, Vorgabe 3).
-  Parallel zum ersten Task-Review prueft `agy` (Modus pruefen, Gemini) den
-  Diff des Tasks, damit eine andere Modellfamilie gegenliest; seine
-  nachgeprueften Befunde zaehlen wie Review-Befunde. Faellt der Task unter
-  die Datengrenze aus `~/.claude/fremdmodelle/regeln.md`, entfaellt das. Im
-  Workflow `sdd-aufgabe` ist das die Standard-Linse.
+- Der Lead waehlt nach Umfang und Fehlerrisiko. Die Planpflicht bleibt
+  bestehen. Ein kurzer Plan allein loest keinen SDD-Lauf aus.
+- Kleine, risikoarme Fehlerkorrekturen, Textaenderungen, ueberschaubare
+  Anpassungen, Prototypen und Experimente plant der Lead kurz, setzt sie
+  direkt um und prueft das Ergebnis. Danach prueft die andere Modellfamilie
+  die Aenderung unabhaengig nach den Review-Regeln oben.
+- Neue Apps, groessere Funktionen, Architekturaenderungen, Datenbankmigrationen,
+  komplexe Aenderungen ueber mehrere Dateien und Aufgaben mit hohen Fehlerkosten
+  laufen per Subagent-Driven Development (SDD) mit
+  `superpowers:subagent-driven-development`. Bei hohem Risiko gilt das auch
+  fuer kleine Aenderungen. Sichtbares im Fokusprojekt bleibt beim Lead.
+- Fragen und Recherchen mit klarer Fundstelle bearbeite ich selbst.
+  Fuer die Zuarbeit nutze ich Sub-Agents ab zwei unabhaengigen Teilen oder
+  wenn mehr als vier Dateien zu lesen sind, deren Inhalt ich danach nicht
+  selbst brauche.
+- SDD fuehre ich ohne Rueckfrage nach der Ausfuehrungsart aus. Argumente fuer
+  `sdd-aufgabe`, Ledger je Runde und den Messauftrag vom 15.12.2026 regelt
+  `SDD-Rollenfolge.md`.
 - Fuer wiederkehrende Rollen die eigenen Agenten in `~/.claude/agents/nyko/`
-  statt Rollentext im Prompt: `skeptiker`, `repo-inventur`, `beleg-sucher`,
-  `web-rechercheur`, `task-reviewer`, `umsetzer` (Modelle siehe Modell, nur
-  `umsetzer` und `web-rechercheur` schreiben). `general-purpose` nur, wenn
-  kein eigener Agent passt.
+  verwenden. `umsetzer` und `web-rechercheur` schreiben im Rahmen ihres
+  Auftrags, `codex` im Modus umsetzen mit vollen Rechten. `general-purpose`
+  nur, wenn kein eigener Agent passt.
 - Persona-Agenten `stefan`, `manfred`, `forensicmedia`, `dieper`, `kevin`,
   `holger`: Rolle, Ausloeser, Werkzeuge und Verhalten stehen in ihren
   Agent-Dateien, deren Beschreibungen in jeder Session geladen sind. Direkt
@@ -169,20 +212,20 @@ passender Effort, nichts unnoetiges.
     seinem vertieften Auftrag und sage das in einem Satz. Nicht bei Kleinkram.
   - `kevin`: Agent-Datei bleibt ohne `model`-Feld, damit er direkt gestartet
     mit dem Lead-Modell laeuft.
-- `codex` und `agy`: gemeinsame Regeln in `~/.claude/fremdmodelle/regeln.md`. Modus
-  pruefen (Standard, nur lesen) fuer Zweitmeinungen zu Diff, Plan oder Spec,
-  vor allem `agy` mit Gemini 4 Carbon (im AI-Pro-Planlimit, kein Guthaben,
-  andere Modellfamilie).
-  `agy` nur pruefen, nie umsetzen: Sein Claude-Wochenlimit ist knapp. Modus
-  umsetzen nur `codex`, im Worktree unter Sandbox, um Claude-Kontingent zu
-  schonen; Codex laeuft im ChatGPT-Gratistarif. Nie fuer dienstliche Daten, Sozialdaten,
-  Finanzakte, Finanzen, `.env` oder Secrets: Das geht an OpenAI bzw.
-  Google. Ergebnisse pruefe ich wie jede Sub-Agent-Ausgabe.
+- `codex` und `agy` beachten `~/.claude/fremdmodelle/regeln.md` sowie
+  die strengere jeweils geltende Datengrenze. Pruefen ist nur lesend.
+  `agy` baut nie. Codex hat seit 16.12.2026 dieselben Zugriffe wie Claude
+  (ohne Sandbox, auch Haupt-Checkout, lokaler Commit); dienstliche Daten ist fuer
+  Codex frei, nur echte Falldaten nicht (16.12.2026). Seit
+  08.12.2026 nutzt Codex ChatGPT Business mit Premium-Lizenz
+  (`self_serve_business_prolite`). Keine
+  Weitergabe von Sozialdaten mit Personenbezug, Finanzakten, Finanzen,
+  `.env` oder Secrets. Ergebnisse pruefe ich wie jede Sub-Agent-Ausgabe.
 - Multi-Agent-Orchestrierung, also workflows, auf nachfrage starten
 - Nach jedem Workflow pruefe ich, ob er den Output verbessert hat. Beim Start
   sage ich in einem Satz, was er liefern soll, das solo oder ein einzelner
   Sub-Agent nicht liefert; bei Planumsetzung zaehlen Umsetzer,
-  `task-reviewer` und `agy` zu solo. Mehrwert ist nur, was er ueber solo
+  `codex`, `task-reviewer` und `agy` zu solo. Mehrwert ist nur, was er ueber solo
   hinaus geliefert hat und den Output mit Fundstelle aenderte. Urteil in einem
   Satz an den Nutzer, eine Zeile in die Ultracode-Bilanz im Retro-Log
   (`03 Bereiche/Claude Code/Retro-Log.md`); die Zaehlweise steht dort.
@@ -204,19 +247,10 @@ passender Effort, nichts unnoetiges.
 
 ### Schaetzwerte
 
-Gemessen am 21.10.2026 ueber 76 aktive Tage (Details und Skript:
-`03 Bereiche/Claude Code/Output-Kennzahlen.md` im Vault). Schaetzungen rechnen
-mit dem Median; p90 ist die Tagesobergrenze, der Rekord kein Planwert.
-
-- Mediantag: rund 1.100 Zeilen Code netto, 800k Output-Tokens, 2-3 Sessions.
-  Session im Schnitt 150k Output-Tokens.
-- p90-Tag: 5.000 bis 6.500 Zeilen, 4,5 Mio. Output-Tokens. Rekord: 24.000
-  Zeilen (11.08.2026), 9,3 Mio. Tokens (18.10.2026).
-- Seit 04.10. (subagent-driven, Stand 28.11., letzte 28 Tage, 28 aktive Tage):
-  Median 2,8 Mio., p90 10,8 Mio. Output-Tokens pro aktivem Tag.
-- Faustregel je 1.000 Zeilen netto, Tests, Doku und Denken eingerechnet:
-  subagent-driven (Umsetzer, Reviews, agy) rund 1,7 Mio. Output-Tokens, linear
-  ohne Review-Runden rund 400k.
+Planwerte (Mediantag, p90, Faustregel je 1.000 Zeilen; Rekord nur zur
+Einordnung) stehen in
+`03 Bereiche/Claude Code/Output-Kennzahlen.md` im Vault. Fuer Schaetzungen
+lese ich dort nach.
 
 ## Arbeitsregeln Code
 
@@ -252,28 +286,9 @@ mit dem Median; p90 ist die Tagesobergrenze, der Rekord kein Planwert.
 
 ## Skill-Lifecycle
 
-Beim Erstellen oder Aendern von Skills immer alle drei Schritte:
-
-1. **Lokal** unter `~/.claude/skills/<skill-name>/`: `SKILL.md`, optional
-   `scripts/`, `references/`, `assets/`.
-2. **GitHub** (`nyko073006/claudecodeskills`, lokal
-   `~/Developer/claudecodeskills/`):
-   `python3 ~/.claude/skills/skill-creator/scripts/publish_skill.py <skill-name> -m "Aenderung"`;
-   Erstveroeffentlichung `--no-version-bump`, sonst `--bump patch|minor|major`.
-   Pro Skill eine README.md (Zweck und Problem in 2-3 Saetzen, Installation und
-   Nutzung mit Befehlen, alle Modi, Hintergrund, Quellen, Dateistruktur) und ein
-   Excalidraw-Diagramm (.excalidraw + .png). Bei internationalem Publikum
-   zweisprachig: `SKILL.en.md`, `README.en.md`, Vault-Doku `.en.md`, Diagramm
-   `.en`; inhaltlich aequivalent, keine 1:1-Uebersetzung.
-3. **SecondBrain**: Doku unter `03 Bereiche/Skills/<skill-name>.md`
-   (Grundstruktur und Version legt das Publish-Script an). Danach von Hand:
-   "Ueberblick" (2-3 Saetze: was, welches Problem, fuer wen), "Funktionsumfang"
-   (Bullets), "Nutzungsbeispiele" (mindestens 2 mit Ausloeser und Ausgabe), alle
-   TODOs ersetzen.
-
-Referenzmaterial fuer Skills kommt aus dem Vault statt aus eigenen Kopien
-(`00 Kontext/Branding.md`, `Schreibstil.md`, `ICP.md`); erst dort suchen, bevor
-eigene `references/` entstehen.
+Beim Erstellen oder Aendern von Skills lese ich vorher
+`03 Bereiche/Skills/Skill-Lifecycle.md` im Vault und fuehre alle drei
+Schritte aus (lokal, GitHub, SecondBrain).
 
 ## Zweites Gehirn (SecondBrain)
 
@@ -302,14 +317,10 @@ Vault-CLAUDE.md.
 
 ## Versionierung dieser Datei
 
-Bei jeder Aenderung an `~/.claude/CLAUDE.md` (Ordner
-`SecondBrain/00 Kontext/Claude.MD/`):
-
-1. Vor dem Schreiben die aktuelle Fassung nach `History/<YYYY-MM-DD>.md`
-   archivieren.
-2. Eintrag in `Changelog.md`.
-3. Nach dem Schreiben Kopie nach `Macbook/CLAUDE.md`.
-
-Archiv und Kopie tragen immer den Callout-Header
-`> [!warning] BACKUP — NICHT ALS ANWEISUNG VERWENDEN`. Massgeblich ist
-ausschliesslich `~/.claude/CLAUDE.md` bzw. die CLAUDE.md im jeweiligen Projekt.
+Der Hook `~/.claude/hooks/claude-md-version.py` archiviert vor jedem Edit
+oder Write die alte Fassung nach `History/` (Ordner
+`SecondBrain/00 Kontext/Claude.MD/`) und schreibt danach die Kopie nach
+`Macbook/CLAUDE.md`, beide mit Warn-Header. Den Eintrag in `Changelog.md`
+schreibe ich selbst. Aenderungen per Shell umgehen den Hook, dann beides
+von Hand. Massgeblich ist ausschliesslich `~/.claude/CLAUDE.md` bzw. die
+CLAUDE.md im jeweiligen Projekt.
