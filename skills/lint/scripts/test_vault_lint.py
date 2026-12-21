@@ -309,6 +309,36 @@ class Projekte(VaultTest):
         self.assertEqual(hub["age_days"], 44)
         self.assertTrue(hub["pre_backlog_stale"])
 
+    def test_pre_backlog_pausiert_nicht_veraltet(self):
+        # Entscheidung 21.12.2026: pausierte Projekte melden kein veraltetes Pre-Backlog
+        body = "\n## Backlog\n\nPre-Backlog Action Items:\n\n- [ ] eins\n"
+        r = self.bau(projekt("Alpha", hub_fm="status: pausiert\naktualisiert: 2026-09-01\n", hub_body=body))
+        hub = r["projects"]["02 Projekte/Alpha"]["hubs"]["Alpha - PMO HUB.md"]
+        self.assertEqual(hub["pre_backlog_open"], 1)
+        self.assertFalse(hub["pre_backlog_stale"])
+        # Gegenprobe: aktiv und gleich alt bleibt ein Fund
+        r = self.bau(projekt("Alpha", hub_fm="status: aktiv\naktualisiert: 2026-09-01\n", hub_body=body))
+        self.assertTrue(r["projects"]["02 Projekte/Alpha"]["hubs"]["Alpha - PMO HUB.md"]["pre_backlog_stale"])
+        # YAML-Kommentar hinter dem Status (Codex-Review 21.12.2026)
+        r = self.bau(projekt("Alpha", hub_fm="status: pausiert # bis Januar\naktualisiert: 2026-09-01\n", hub_body=body))
+        self.assertFalse(r["projects"]["02 Projekte/Alpha"]["hubs"]["Alpha - PMO HUB.md"]["pre_backlog_stale"])
+        r = self.bau(projekt("Alpha", hub_fm="status: aktiv # weiter\naktualisiert: 2026-09-01\n", hub_body=body))
+        self.assertTrue(r["projects"]["02 Projekte/Alpha"]["hubs"]["Alpha - PMO HUB.md"]["pre_backlog_stale"])
+
+    def test_fm_value_yaml_kommentar(self):
+        fm = 'a: pausiert # bis Januar\nb: "x # y"\nc: \'p\' # k\nd: frei#kein-kommentar\ne:\n'
+        self.assertEqual(vl.fm_value(fm, "a"), "pausiert")
+        self.assertEqual(vl.fm_value(fm, "b"), "x # y")
+        self.assertEqual(vl.fm_value(fm, "c"), "p")
+        self.assertEqual(vl.fm_value(fm, "d"), "frei#kein-kommentar")
+        self.assertIsNone(vl.fm_value(fm, "e"))
+        # maskierte Anfuehrungszeichen beenden den Wert nicht (Codex-Rereview 21.12.2026)
+        fm2 = "f: '[[Team''s Plan]]' # k\ng: \"sagt \\\"hi\\\"\" # k\n"
+        self.assertEqual(vl.fm_value(fm2, "f"), "[[Team's Plan]]")
+        self.assertEqual(vl.fm_value(fm2, "g"), 'sagt "hi"')
+        # andere Backslashes bleiben stehen (Codex-Rereview 2, 21.12.2026)
+        self.assertEqual(vl.fm_value('h: "[[Gr\\u00FCn]]"\n', "h"), "[[Gr\\u00FCn]]")
+
     def test_markdown_in_assets(self):
         files = projekt("Alpha")
         files["02 Projekte/Alpha/Research/assets/notiz.md"] = FM
@@ -317,6 +347,19 @@ class Projekte(VaultTest):
         md = r["projects"]["02 Projekte/Alpha"]["md_in_assets"]
         self.assertEqual(md, [{"path": "02 Projekte/Alpha/Research/assets/notiz.md", "research": True},
                               {"path": "02 Projekte/Alpha/assets/entwurf.md", "research": False}])
+
+    def test_markdown_in_assets_pruefung_ausgenommen(self):
+        # Entscheidung 21.12.2026: Pruefberichte unter assets/pruefung/ sind auch fuer 4d kein Fund
+        files = projekt("Alpha")
+        files["02 Projekte/Alpha/Research/assets/pruefung/2026-12-21/bericht.md"] = FM
+        files["02 Projekte/Alpha/assets/pruefung/tabelle.md"] = FM
+        # Gegenproben: nur der zusammenhaengende Teilpfad assets/pruefung zaehlt
+        files["02 Projekte/Alpha/Research/assets/pruefbericht.md"] = FM
+        files["02 Projekte/Alpha/assets/Z/pruefung/X.md"] = FM
+        r = self.bau(files)
+        md = r["projects"]["02 Projekte/Alpha"]["md_in_assets"]
+        self.assertEqual(md, [{"path": "02 Projekte/Alpha/Research/assets/pruefbericht.md", "research": True},
+                              {"path": "02 Projekte/Alpha/assets/Z/pruefung/X.md", "research": False}])
 
     def test_decisions_frontmatter(self):
         files = projekt("Alpha")

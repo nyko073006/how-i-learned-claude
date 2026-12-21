@@ -8,7 +8,7 @@ description: >
   and suggests fixes.
   Use when the user says "lint", "vault check", "check the vault", "health check",
   "orphans", "project-compliance", "project-check", "graph check", "unlinked mentions".
-version: 1.11.0
+version: 1.11.1
 user-invocable: true
 allowed-tools:
   - Read
@@ -86,10 +86,10 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --json <scratchpad>/lint.
    - `README.md` in project root forbidden
    - Required files exist (PMO HUB, Projekt-Governance.md; `Fehlerlog.md` is not checked)
    - Naming convention `* - PMO HUB.md`
-   - Markdown in `*/Research/assets/` (should be one level higher); Markdown in other `assets/` folders is reported as a hint
+   - Markdown in `*/Research/assets/` (should be one level higher); Markdown in other `assets/` folders is reported as a hint; review reports under `assets/pruefung/` are exempt (since 1.11.1, as for orphans)
    - Broken wikilinks in PMO HUB
    - Decisions frontmatter consistency
-   - Pre-Backlog items older than 30 days (section as heading or paragraph, open `- [ ]` up to the next heading)
+   - Pre-Backlog items older than 30 days (section as heading or paragraph, open `- [ ]` up to the next heading); hubs with `status: pausiert` are skipped (since 1.11.1)
 4b. **Knowledge graph** (since v1.6.0). An entity is a note whose frontmatter `type:` is exactly `person`, `firma`, `projekt` or `werkzeug` (projects are their PMO HUB; not `_*` files, `06 Archiv/`, `Briefings/`, `memory/`). Names are title, aliases and, for a hub, the project name without ` - PMO HUB`.
    - L1 Unlinked mentions: a note names an entity (case-insensitive, whole word, a hyphen belongs to the word) and never links it; one finding per note and entity; persons in notes from the work folder (setting `dienst_ordner`) do not count. Code, links, URLs, frontmatter, `memory/`, `06 Archiv/`, `Briefings/` and generated files are skipped. With `/verknuepfen` installed, only what its `link` would set counts: headings, quotes, callouts, indented code, hashtags, paths, domains, comments, reference links, footnotes, `00 Kontext/Claude.MD/`, root system files, blocked entities and alias links in table rows are skipped as well; the old count is shown as "Erwähnungen gesamt"
    - L2 Entities without an incoming link, regardless of orphan exceptions

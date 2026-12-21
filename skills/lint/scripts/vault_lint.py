@@ -341,7 +341,25 @@ def fm_value(fm, key):
     m = re.search(r"(?m)^%s[ \t]*:[ \t]*(.*)$" % re.escape(key), fm)
     if not m:
         return None
-    return m.group(1).strip().strip('"').strip("'") or None
+    v = m.group(1).strip()
+    if v[:1] in ("'", '"'):
+        # gequotet: Inhalt bis zum schliessenden Anfuehrungszeichen, # darin ist kein Kommentar
+        q, out, i, zu = v[0], [], 1, False
+        while i < len(v):
+            c = v[i]
+            if q == "'" and c == "'" and v[i + 1:i + 2] == "'":
+                out.append("'"); i += 2; continue      # '' maskiert ' in einfachen Anfuehrungszeichen
+            if q == '"' and c == "\\" and v[i + 1:i + 2] in ('"', "\\"):
+                out.append(v[i + 1]); i += 2; continue  # nur \" und \\ entmaskieren, andere \ bleiben
+            if c == q:
+                zu = True
+                break
+            out.append(c); i += 1
+        v = "".join(out) if zu else v.strip(q)
+    else:
+        # YAML-Kommentar beginnt mit Leerraum vor # (Codex-Review 21.12.2026)
+        v = re.split(r"\s#", v, maxsplit=1)[0].strip()
+    return v or None
 
 
 def days_since(value, today):
@@ -417,6 +435,12 @@ def is_fragment(rel):
     return rel.rsplit("/", 1)[-1].startswith(FRAGMENT_PREFIX)
 
 
+def in_exempt_subpath(ordner):
+    """True, wenn die Ordnerliste einen Teilpfad aus ORPHAN_EXEMPT_SUBPATHS zusammenhaengend enthaelt."""
+    return any(tuple(ordner[i:i + len(s)]) == s for s in ORPHAN_EXEMPT_SUBPATHS
+               for i in range(len(ordner) - len(s) + 1))
+
+
 def orphan_exempt(rel):
     parts = rel.split("/")
     if parts[0] in ORPHAN_EXEMPT_DIRS or is_fragment(rel):
@@ -424,8 +448,7 @@ def orphan_exempt(rel):
     ordner = parts[:-1]
     if any(p in ORPHAN_EXEMPT_ANYWHERE for p in ordner):
         return True
-    if any(tuple(ordner[i:i + len(s)]) == s for s in ORPHAN_EXEMPT_SUBPATHS
-           for i in range(len(ordner) - len(s) + 1)):
+    if in_exempt_subpath(ordner):
         return True
     if parts[-1].startswith(TEMPLATE_PREFIX):
         return True
@@ -902,7 +925,8 @@ def analyse(vault, today):
         for f in md_all:
             if f.startswith(pd + "/"):
                 segs = f[len(pd) + 1:].split("/")[:-1]
-                if "assets" in segs:
+                # assets/pruefung/: Pruefberichte, auch fuer 4d kein Fund (Entscheidung 21.12.2026)
+                if "assets" in segs and not in_exempt_subpath(segs):
                     md_assets.append({"path": f, "research": "Research" in segs[:segs.index("assets")]})
         hubinfo = OrderedDict()
         for h in hubs:
@@ -915,7 +939,9 @@ def analyse(vault, today):
                 "aktualisiert": fm_value(fm, "aktualisiert"), "age_days": age,
                 "broken": [{"link": raw, "line": line} for raw, tgt, line in links.get(hp, []) if tgt is None],
                 "pre_backlog_open": pb,
-                "pre_backlog_stale": bool(pb) and age is not None and age > PRE_BACKLOG_MAX_DAYS,
+                # pausierte Projekte melden kein veraltetes Pre-Backlog (Entscheidung 21.12.2026)
+                "pre_backlog_stale": (bool(pb) and age is not None and age > PRE_BACKLOG_MAX_DAYS
+                                      and fm_value(fm, "status") != "pausiert"),
             }
             hubinfo[h] = info
             if info["status"] == "abgeschlossen":

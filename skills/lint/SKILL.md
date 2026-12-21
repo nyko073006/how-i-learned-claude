@@ -9,7 +9,7 @@ description: >
   Verwenden wenn der Nutzer "lint", "vault check", "pruefe das vault", "gesundheitscheck",
   "verwaiste notizen", "orphans", "projekt-compliance", "projekt-check", "graph-check",
   "unverlinkte erwaehnungen", "entitaeten pruefen" sagt.
-version: 1.11.0
+version: 1.11.1
 user-invocable: true
 allowed-tools:
   - Read
@@ -253,7 +253,8 @@ Hub-Datei MUSS auf `- PMO HUB.md` enden. Andere Hub-Namen (alte `- Hub.md`, oder
 `*/Research/assets/*.md` finden — Markdown-Dateien sollten direkt in `Research/` liegen,
 nur Bilder/SVG/PDF in `Research/assets/`. Markdown in anderen `assets/`-Ordnern des Projekts
 meldet das Pruefskript als Hinweis (vor einem Umzug pruefen, ob ein Skript die Datei als
-Quelle liest).
+Quelle liest). Ausgenommen sind Pruefberichte unter `assets/pruefung/` (seit 1.11.1, wie bei
+den Waisen).
 
 **4e) Kaputte Wikilinks im PMO HUB**
 
@@ -271,7 +272,8 @@ Pruefe alle Files in `*/Decisions/` auf:
 In jedem PMO HUB die Sektion "Pre-Backlog Action Items" pruefen (als Ueberschrift oder als
 Absatz; gezaehlt werden offene `- [ ]` bis zur naechsten Ueberschrift).
 Wenn Items vorhanden und der Hub `aktualisiert:` Datum > 30 Tage alt → Hinweis
-"Backlog-Tool aktivieren oder Items pflegen?"
+"Backlog-Tool aktivieren oder Items pflegen?" Hubs mit `status: pausiert` meldet das
+Pruefskript hier nicht (seit 1.11.1).
 
 **Ergebnis zeigen:**
 

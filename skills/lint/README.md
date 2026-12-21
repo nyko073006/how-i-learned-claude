@@ -106,10 +106,10 @@ Iteration ueber `02 Projekte/*/` gegen die Governance aus `00 Kontext/Projekt-St
 - `README.md` im Projektwurzel verboten
 - Pflicht-Dateien existieren (`* - PMO HUB.md`, `Projekt-Governance.md`)
 - Naming-Konvention `* - PMO HUB.md`
-- Markdown in `*/Research/assets/` (sollte ein Level hoeher)
+- Markdown in `*/Research/assets/` (sollte ein Level hoeher), ausser Pruefberichten unter `assets/pruefung/`
 - Kaputte Wikilinks im PMO HUB
 - Decisions-Frontmatter-Konsistenz
-- Pre-Backlog-Items aelter als 30 Tage
+- Pre-Backlog-Items aelter als 30 Tage (ausser bei `status: pausiert`)
 
 ### 4b. Knowledge Graph pruefen (seit v1.6.0)
 
