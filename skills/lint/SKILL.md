@@ -9,7 +9,7 @@ description: >
   Verwenden wenn der Nutzer "lint", "vault check", "pruefe das vault", "gesundheitscheck",
   "verwaiste notizen", "orphans", "projekt-compliance", "projekt-check", "graph-check",
   "unverlinkte erwaehnungen", "entitaeten pruefen" sagt.
-version: 1.10.0
+version: 1.11.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -126,6 +126,12 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --json <scratchpad>/lint.
      in der Vault-Wurzel (Aufgabenlisten von Obsidian-Plugins)
    - `frag_*.md` ueberall: Tabellenstuecke, die ein Montageskript einsetzt (z. B. ein
      Finanzmodell). Ohne Unterstrich gilt die Ausnahme nicht
+   - Arbeitsordner an beliebiger Stelle im Pfad (seit 1.11.0): `SDD-Ledger/`,
+     `Ledger und Reviews/`, `Handoffs/` (mit Unterordnern), `assets/pruefung/` sowie
+     `handoffs/` in der Vault-Wurzel (Übergabekopien von Glasscockpit). Ledger und
+     Prüfberichte wachsen je Lauf nach; am 04.12.2026 wurden dafür 111 Links von Hand
+     gesetzt, bis zum 21.12. waren 109 neue Waisen nachgewachsen
+   - Vorlagen: Dateien mit `_` am Anfang des Namens (z. B. `_Vorlage Entität.md`)
 4. **Ergebnis zeigen:**
    ```
    Verwaiste Notizen (keine eingehenden Links):
@@ -177,7 +183,7 @@ Fuehre diese Checks durch und sammle die Ergebnisse:
 **3e) Wurzel und Bereiche (Info):**
 - Dateien in der Vault-Wurzel ausser den Systemdateien und `* Tasks.md` (z.B. liegengebliebene
   Handoffs, Bilder, leere `.base`-Dateien)
-- Ordner in der Vault-Wurzel ausser PARA, `Briefings/`, `Lint-Reports/` und `memory/`
+- Ordner in der Vault-Wurzel ausser PARA, `Briefings/`, `Lint-Reports/`, `memory/` und `handoffs/`
 - Bereiche in `03 Bereiche/` ohne Start-Datei (`<Bereich>.md` oder `<Bereich> - Uebersicht.md`)
 
 **Ergebnis zeigen:**

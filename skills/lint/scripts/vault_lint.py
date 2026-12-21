@@ -114,13 +114,19 @@ SKIP_DIRS = {".obsidian", ".trash", ".git", "node_modules", "__pycache__"}
 ATTACHMENTS = "07 Anhaenge"
 PARA_DIRS = ["00 Kontext", "01 Inbox", "02 Projekte", "03 Bereiche", "04 Ressourcen",
              "05 Daily Notes", "06 Archiv", ATTACHMENTS]
-EXTRA_ROOT_DIRS = {"Briefings", "Lint-Reports", "memory"}
+EXTRA_ROOT_DIRS = {"Briefings", "Lint-Reports", "memory", "handoffs"}
 ROOT_SYSTEM_FILES = {"CLAUDE.md", "AGENTS.md", "OTHER_AI.md", "log.md", "Index.md"}
 # Links aus diesen Quellen zaehlen nicht als eingehend: der Lint schreibt sie
 # selbst, sonst rettete der eigene Report die Waisen, die er meldet.
 GENERATED_ROOT_FILES = {"Index.md"}
 GENERATED_DIRS = {"Lint-Reports"}
-ORPHAN_EXEMPT_DIRS = {"05 Daily Notes", "00 Kontext", "memory", "06 Archiv", "Briefings"}
+ORPHAN_EXEMPT_DIRS = {"05 Daily Notes", "00 Kontext", "memory", "06 Archiv", "Briefings", "handoffs"}
+# Arbeitsordner irgendwo im Pfad: Ledger und Pruefberichte von SDD- und Codex-Laeufen,
+# Handoffs. Sie wachsen je Lauf nach und brauchen keinen eingehenden Link
+# (Entscheidung 21.12.2026, Lint-Report 2026-12-21).
+ORPHAN_EXEMPT_ANYWHERE = {"SDD-Ledger", "Ledger und Reviews", "Handoffs"}
+ORPHAN_EXEMPT_SUBPATHS = [("assets", "pruefung")]
+TEMPLATE_PREFIX = "_"
 # 06 Archiv/: Sicherungen sollen bytegleich bleiben (Entscheidung 15.10.2026)
 FRONTMATTER_SKIP_DIRS = {"memory", "Briefings", "06 Archiv"}
 # Tabellenstuecke, die ein Montageskript per swap_table einsetzt; ein Frontmatter
@@ -415,6 +421,14 @@ def orphan_exempt(rel):
     parts = rel.split("/")
     if parts[0] in ORPHAN_EXEMPT_DIRS or is_fragment(rel):
         return True
+    ordner = parts[:-1]
+    if any(p in ORPHAN_EXEMPT_ANYWHERE for p in ordner):
+        return True
+    if any(tuple(ordner[i:i + len(s)]) == s for s in ORPHAN_EXEMPT_SUBPATHS
+           for i in range(len(ordner) - len(s) + 1)):
+        return True
+    if parts[-1].startswith(TEMPLATE_PREFIX):
+        return True
     if len(parts) == 1 and (parts[0] in ROOT_SYSTEM_FILES or parts[0].endswith(" Tasks.md")):
         return True
     return len(parts) >= 2 and stem(rel) == parts[-2]
@@ -581,7 +595,7 @@ NOT_ENTITY_DIRS = ("06 Archiv", "Briefings", "memory")
 
 def is_underscore_or_excluded(rel):
     """Datei mit _-Praefix oder in Archiv/Briefings/memory: weder Entitaet noch L1-Quelle."""
-    return rel.rsplit("/", 1)[-1].startswith("_") or top(rel) in NOT_ENTITY_DIRS
+    return rel.rsplit("/", 1)[-1].startswith(TEMPLATE_PREFIX) or top(rel) in NOT_ENTITY_DIRS
 
 
 URL = re.compile(r"https?://\S+")

@@ -99,6 +99,34 @@ class Orphans(VaultTest):
         })
         self.assertIn("03 Bereiche/A/Ziel.md", r["orphans"])
 
+    def test_arbeitsordner_handoffs_und_vorlagen_sind_keine_waisen(self):
+        # Entscheidung 21.12.2026: Ledger, Pruefberichte, Handoffs und _-Vorlagen
+        r = self.bau({
+            "02 Projekte/P/SDD-Ledger/lauf/task-1-brief.md": FM,
+            "02 Projekte/P/Abnahme/Ledger und Reviews/progress.md": FM,
+            "02 Projekte/P/Research/assets/pruefung/2026-12-21/bericht.md": FM,
+            "02 Projekte/P/Handoffs/2026-12-21 Stand.md": FM,
+            "02 Projekte/P/Handoffs/lauf-sd/task-4-brief.md": FM,
+            "handoffs/2026-12-21-Handoff-abc.md": FM,
+            "04 Ressourcen/Entitäten/_Vorlage Entität.md": FM,
+            # Gegenproben: gleiche Namen ausserhalb der Ordner bleiben Waisen
+            "02 Projekte/P/Research/assets/pruefbericht.md": FM,
+            "02 Projekte/P/Research/SDD-Ledger Notiz.md": FM,
+            "03 Bereiche/A/Vorlage_mitte.md": FM,
+            "02 Projekte/Q/handoffs/X.md": FM,
+            "02 Projekte/P/SDD-Ledger alt/X.md": FM,
+            "02 Projekte/P/assets/Z/pruefung/X.md": FM,
+        })
+        self.assertEqual(sorted(r["orphans"]), [
+            "02 Projekte/P/Research/SDD-Ledger Notiz.md",
+            "02 Projekte/P/Research/assets/pruefbericht.md",
+            "02 Projekte/P/SDD-Ledger alt/X.md",
+            "02 Projekte/P/assets/Z/pruefung/X.md",
+            "02 Projekte/Q/handoffs/X.md",
+            "03 Bereiche/A/Vorlage_mitte.md",
+        ])
+        self.assertNotIn("handoffs", r["root_dirs"])
+
     def test_index_und_report_retten_keine_waise(self):
         r = self.bau({
             "Index.md": FM + "[[Nur im Index]]\n",

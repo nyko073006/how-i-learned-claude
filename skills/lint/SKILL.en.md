@@ -8,7 +8,7 @@ description: >
   and suggests fixes.
   Use when the user says "lint", "vault check", "check the vault", "health check",
   "orphans", "project-compliance", "project-check", "graph check", "unlinked mentions".
-version: 1.10.0
+version: 1.11.0
 user-invocable: true
 allowed-tools:
   - Read
@@ -78,7 +78,7 @@ python3 -I ~/.claude/skills/lint/scripts/vault_lint.py --json <scratchpad>/lint.
 
 ## Workflow (6 phases plus 4b)
 
-1. **Find orphans** — Notes without incoming links (exceptions: Daily Notes, `CLAUDE.md`, `AGENTS.md`, `log.md`, `OTHER_AI.md`, `Index.md`, folder start files, `00 Kontext/`, `memory/`, `06 Archiv/` and machine-written files: `Briefings/`, `* Tasks.md` in the vault root)
+1. **Find orphans** — Notes without incoming links (exceptions: Daily Notes, `CLAUDE.md`, `AGENTS.md`, `log.md`, `OTHER_AI.md`, `Index.md`, folder start files, `00 Kontext/`, `memory/`, `06 Archiv/` and machine-written files: `Briefings/`, `* Tasks.md` in the vault root; since v1.11.0 also working folders anywhere in the path — `SDD-Ledger/`, `Ledger und Reviews/`, `Handoffs/`, `assets/pruefung/` — plus `handoffs/` in the vault root and template files starting with `_`)
 2. **Suggest missing links** — Theme matching between notes, individual confirmation instead of auto-apply
 3. **Vault hygiene** — Inbox count, closed projects (`status: abgeschlossen` in the PMO HUB), frontmatter (machine-written files and `memory/` excluded), synthesis pages, plus info on stray files in the vault root and areas without a start file
 4. **Project compliance** (since v1.2.0):
