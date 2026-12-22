@@ -19,13 +19,14 @@ Ordner nach `~/.claude/skills/app-store-wachstum/` kopieren. Keine Abhaengigkeit
 
 ## Umfang
 
-- Header 3840 x 1646 ueber die Asset Library
+- Header 3840 x 1646 ueber die Asset Library, Suchwoerter in Name und Untertitel
 - Bewertung nur per requestReview nach Erfolgsmoment, kein Gating (5.6.1)
 - Session Replay ab Tag 1
 - Trial 0,99 statt gratis als A/B-Test
-- gestaffelte Kaufsignale
-- EULA, Loeschpflicht, Kuendigung
-- Launch-Kanaele
+- gestaffelte Kaufsignale, Apple-Ads-Guthaben als Suchwort-Messung
+- EULA, Loeschpflicht, Kuendigung, Haendlerstatus (EU)
+- Launch-Kanaele, Featuring bei Apple beantragen
+- Pruefliste: so benutzen Fremde die App
 - Funktionen nach dem Onboarding beibringen (Testidee): Hilfe-Center an jeder Funktion, TipKit, Mail-Folge ueber zwei Wochen plus Ausloeser-Mail bei ausgelassenem Schritt, nur mit Einwilligung (§ 7 UWG)
 
 ## Hintergrund

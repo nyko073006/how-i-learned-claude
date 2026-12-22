@@ -9,7 +9,7 @@ description: >
   Downloads", "Bewertungen bekommen", "review prompt", "App Store Seite", "Header-Bild", "Trial",
   "erste Nutzer fuer die App", "App-Marketing", "Paywall testen", "Nutzer finden Funktionen nicht",
   "zu viele Supportmails", "Onboarding-Mails", "Hilfe-Center".
-version: 1.1.0
+version: 1.2.0
 user-invocable: true
 ---
 
@@ -29,6 +29,12 @@ erledigen ([[asc-schritte-selbst-per-api]]).
   Apple gibt frei, dann unter Product Page Information > "Header and Search Results" zuweisen. Einmal
   freigegeben, ohne neue App-Version wiederverwendbar; laesst sich ueber die App-Store-Connect-API
   hochladen. Massangaben vor dem Upload gegen Apples Seite "Creative assets specifications" pruefen.
+- **Suchwoerter in Name und Untertitel** (je 30 Zeichen), das Hauptsuchwort in den Namen, nicht nur die
+  Marke. Das Schluesselwortfeld (100 Zeichen) wiederholt nichts aus Name und Untertitel. Dass der Name am
+  staerksten zaehlt, sagen ASO-Anbieter, nicht Apple. Vorher und nachher den Platz je Suchwort messen
+  (iTunes-Suchschnittstelle zeigt, ob die App gefunden wird, nicht die Rangfolge der Store-App).
+- **Import aus Konkurrenz-Apps** gehoert in Text und Screenshots: Altdaten halten Leute
+  vermutlich in der alten App. Vorher mit einem echten Export pruefen.
 - Fuer Varianten: Product Page Optimization (A/B) und Custom Product Pages je Zielgruppe oder Anzeige.
 - Sammelstelle fuer Vorlagen und Masse: Themenseite [[App Store Asset Best Practices]].
 
@@ -56,6 +62,9 @@ maskieren, in der Datenschutzerklaerung nennen.
   unbekannt) mass: Starts 20 % gratis gegen 15 % bei 0,99; gleich viele Zahlende (~7 von 100);
   Wiederholungskaeufer 46 % gegen 60 %; Umsatz +32 %. Grund laut ihm: Gratis zieht Mitnehmer an, eine
   hinterlegte Karte mit Deckung sortiert aus. Nur als A/B-Test einsetzen, mit eigener Messung.
+- Erinnerung vor Ablauf der Probezeit versprechen und einhalten; dabei die Mitteilungserlaubnis erfragen.
+- Kein Rabatt, der an eine Bedingung geknuepft klingt und jedem gilt ("Studentenrabatt" ohne Nachweis):
+  nach eigener Einschaetzung irrefuehrend (§ 5 UWG). Ehrlicher Einfuehrungspreis statt Schein-Bedingung.
 - Paywall-Aenderungen immer gegen eine Kontrollgruppe, nie nach Gefuehl.
 
 ## 5. Werbung: Signale, nicht Klicks
@@ -66,7 +75,17 @@ unter 4 USD 1x, 4–9,99 2x, 10–19,99 3x, 20–39,99 4x, ab 40 USD 5x; dazu ei
 ersten Tag", "Rueckkehr an Tag 2", "zweiter Kauf". So lernt das Netzwerk, wer viel zahlt. Staffel als
 Einstellung anlegen, nicht fest verdrahten. Vor Einsatz Datenschutz (ATT, Datenschutzerklaerung) pruefen.
 
+**Apple Ads als Suchwort-Messung:** Neue Konten bekommen einmalig 100 USD Guthaben (mindestens eine App im
+Store, Verknuepfung mit App Store Connect ueber das Hauptkonto, Zahlungsmittel noetig, Mehrkosten zahlt der
+Kontoinhaber). Kampagne "Suchergebnisse", eigener Name plus rund zehn Suchwoerter, kleines Tageslimit. Ziel
+ist die Antwort, welche Woerter Installationen bringen; Treffer kommen in Name, Untertitel und
+Schluesselwoerter. Vor Ende des Guthabens pausieren. Karte hinterlegen entscheidet der Nutzer.
+
 ## 6. Rechtliches vor dem ersten Release
+
+- **Haendlerstatus (EU):** Haendler muessen Adresse oder Postfach, Telefonnummer und E-Mail angeben, Apple
+  zeigt sie auf der Produktseite. Hobby ohne Vermarktungsabsicht gilt laut Apple moeglicherweise nicht als
+  Haendler; mit Abo oder Verkauf vor dem Release klaeren. Der Status laesst sich je App einstellen.
 
 - EULA (Apples Standard-EULA reicht oft; eigene bei Abo- oder Sonderbedingungen), Datenschutzerklaerung,
   bei Nutzer-Uploads eine Regel fuer Urheberrechtsbeschwerden.
@@ -79,6 +98,12 @@ Einstellung anlegen, nicht fest verdrahten. Vor Einsatz Datenschutz (ATT, Datens
 Reddit r/SideProject; Hacker News mit Titel "Show HN: ..."; Product Hunt (Reel-Tipp: Di bis Do);
 Indie Hackers; kleine App-Verzeichnisse, die auf die Website zurueckverlinken. Je Kanal ein eigener Text,
 kein Kreuzposting.
+
+- **Featuring bei Apple beantragen** (App Store Connect, Featuring > Nominations): Vorlauf mindestens drei
+  Wochen laut Hilfeseite, bis zu drei Monate fuer breitere Beruecksichtigung. Anlass: neue Version.
+- **Slideshow ohne Gesicht:** echte Tipps zum Thema, die App erst auf der letzten Folie (Wirkung unbelegt).
+- Keine Auswertungstechnik auf Vorrat: Session Replay (Abschnitt 3) reicht am Anfang, Dashboards und
+  weitere Dienste erst, wenn es Nutzer gibt.
 
 ## 8. Funktionen nach dem Onboarding beibringen (Testidee)
 
@@ -126,12 +151,23 @@ beibringen, auf drei Wegen, die sich ergaenzen statt ersetzen:
   Selbst messen: Supportmails je Woche vorher und nachher; Erstnutzung einer Funktion nach Tipp oder
   Mail gegen eine Gruppe ohne.
 
+## 9. Pruefliste: so benutzen Fremde die App
+
+Vor jedem Release einmal am Geraet oder Simulator: dunkler Modus; groesste Schrift; kleinstes iPhone; kein
+Netz; Tippfehler in Zahlenfeldern (Komma an falscher Stelle); zweimal schnell auf Speichern; alle
+Berechtigungen ablehnen; 3.000 Eintraege statt drei; loeschen und neu installieren. Eigene
+Empfehlung dazu: Sind die Daten bei anonymem Konto danach weg, sollte die App vorher warnen.
+
 ## Ausgabe
 
-Bei "was fehlt fuer den Launch": Liste der Abschnitte 1 bis 8 mit `erledigt | offen | nicht noetig`
+Bei "was fehlt fuer den Launch": Liste der Abschnitte 1 bis 9 mit `erledigt | offen | nicht noetig`
 und Beleg (Screenshot-Pfad, ASC-Status, Code-Fundstelle). Bei Einzelfragen nur den passenden Abschnitt.
 
 ## Quellen
+
+Suchwoerter, Apple Ads, Haendlerstatus, Featuring, Abschnitt 9: Sammelnotiz
+[[2026-12-22 Gespeicherte Beitraege 174 Posts]]. Geprueft am 22.12.2026 auf Apples Seiten: Promo credit,
+Laenderliste, DSA trader requirements, Featuring nominations.
 
 Reel-Notiz [[2026-10-30 Reel-Sammlung 134 Reels zu Skills]]. Geprueft am 30.10.2026: Header-Mass und
 Asset Library (Apple Help "Creative assets specifications", "Manage your App Store assets"),
