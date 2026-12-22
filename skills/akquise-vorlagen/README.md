@@ -26,7 +26,8 @@ Ordner nach `~/.claude/skills/akquise-vorlagen/` kopieren (Befehle im Abschnitt 
 - Kaltmail (Aufbau, drei Einstiege)
 - LinkedIn-Post (Vier-Kriterien-Pruefung, fuenf Themenarten)
 - Kommentar-Routine (3 Listen x 25)
-- Verkaufsgespraech (Demo, Vorstellung als Mini-Story, Spiegeln)
+- Aufhaenger KI-Sichtbarkeit (typische Kundenfrage in ChatGPT)
+- Verkaufsgespraech (zwei Zahlen vor dem Entwurf, Demo, Vorstellung als Mini-Story, Spiegeln, fester naechster Termin, Preisform, Angebotsblatt)
 - Onboarding erste Stunde
 - Quiz-Funnel aus CRM
 

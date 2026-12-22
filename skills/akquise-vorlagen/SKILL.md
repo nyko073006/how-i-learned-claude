@@ -9,7 +9,7 @@ description: >
   "schreib eine Akquise-Mail", "LinkedIn-Post", "LinkedIn Strategie", "wie kommentiere ich",
   "Kunde hat zugesagt, was jetzt", "Onboarding", "Verkaufsgespraech", "Funnel", "Quiz",
   "Erstkontakt", "Kaltanruf", "cold call", "Abmahnung", "nachfassen", "Nachfassanruf", "Neukunden gewinnen", "Demo vorab bauen", "Probescan", "Leads ansprechen".
-version: 1.5.0
+version: 1.6.0
 user-invocable: true
 ---
 
@@ -132,6 +132,12 @@ Aufwand vorher rechnen: Leads je Abschluss mal Minuten je Demo (Bauen plus Anseh
 aus den Reels, US-Kaltanruf und Eigenangabe: ueber 100 Anrufe, 3 Termine, 1 Abschluss. Mit eigenen Werten
 nach den ersten 20 Leads ersetzen und in der CSV mitzaehlen.
 
+**Aufhaenger KI-Sichtbarkeit:** Die typische Kundenfrage in ChatGPT stellen ("Maler in [Ort] diese Woche,
+wen anrufen?") und das Ergebnis ins persoenliche Gespraech mitnehmen: Wer wird genannt, wer fehlt.
+Antworten schwanken, deshalb mehrmals fragen und Datum notieren. Kostenlose Checks gibt es schon (Gelbe
+Seiten), das Angebot ist also die Behebung, nicht die Rangliste. Lead-Koeder generell mit sofortigem
+Ergebnis statt PDF.
+
 ## 2. Kaltmail
 
 Ohne Risiko nach warmem Kontakt (etwa nach dem Ja im Anruf) oder als Brief mit demselben Aufbau. Kalt
@@ -189,14 +195,27 @@ Hook-Schablonen zum Fuellen mit eigenen Zahlen (nie erfundenen):
   Hobby.
 - Gespraech am Laufen halten: die letzten drei Woerter des Gegenuebers als Frage wiederholen
   ("... am meisten Zeit?"); fragen "Wie sind Sie dazu gekommen?".
+- **Vor dem Zeigen des Entwurfs zwei Zahlen erfragen:** Wie viele Auftraege mehr im Monat waeren gut, was
+  ist einer wert? Daraus den Jahreswert rechnen, bevor ein Preis faellt. Dann den Entwurf Abschnitt fuer
+  Abschnitt mit seinem Zweck zeigen (Vertrauen, Anfrage). Nie offen "Was denken Sie?" fragen, sonst geht
+  es um Farben. Werkzeug- und KI-Namen weglassen.
 - Erst das Problem vollstaendig verstehen, dann anbieten; der Kunde redet den Grossteil.
-- **Nach der Preisnennung schweigen.**
+- **Nach der Preisnennung schweigen.** Nachlass nur gegen Gegenleistung (kleinerer Umfang, Referenz).
+- **Wer interessiert ist, bekommt im Gespraech einen festen naechsten Termin** (ein Nein bleibt ein Nein). Ein Angebot statt mehrerer, mit Frist. Mit der Person
+  reden, die zahlt, nicht nur mit dem Fuersprecher. Ein schnelles Nein ist besser als ein Vielleicht.
+  Termine zaehlen, nicht Anrufe.
 - Formulierungen (aus einem deutschen Karussell): Bedarf mit "Was bremst Sie gerade am meisten
   aus?" statt "Was ist Ihr groesstes Problem?"; Termin als Wahl ("Donnerstag oder Freitag?");
   Abschluss als Startfrage ("Wann wollen wir starten?"); bei Verspaetung "Danke fuer Ihre Geduld."
 - Der erste Einwand ist selten der echte; nachfragen.
 - Lieber 50 warme Kontakte als 1000 kalte. Ergebnis und Betreuung verkaufen, nicht ein einzelnes
   KI-Werkzeug (das kann der Anbieter morgen selbst).
+
+- **Preisform:** Fuer erste Kunden Festpreis mit klarem Ende, Betreuung als eigenes kleines Paket mit
+  Grenze. Viele Reels werben fuer hohe Monatsgebuehren; ein Anbieter haelt dagegen, dass Dauerkunden viel
+  unbezahlte Arbeit machen (Meinung, keine Messung).
+- **Angebotsblatt:** eine Nische, ein Kernangebot, ein Folgeabo, Frist, Liste "nicht enthalten", Garantie
+  nur auf das, was man selbst steuert (Liefertermin, Nachpruefung), nie auf Umsatz oder Rangplatz.
 
 ## 6. Onboarding: erste Stunde nach der Zusage
 
@@ -225,6 +244,9 @@ Entwurf als Markdown im Projektordner oder im Chat, mit Platzhaltern in `[eckige
 was nur der Nutzer weiss (Zahlen, Namen, Fallbeispiele). Nie Zahlen oder Kundennamen erfinden.
 
 ## Quellen
+
+KI-Sichtbarkeit, zwei Zahlen, Gespraechsregeln, Preisform, Angebotsblatt: Sammelnotiz
+[[2026-12-22 Gespeicherte Beitraege 174 Posts]] (Erfahrungswerte einzelner Anbieter, unbelegt).
 
 Reel-Notiz [[2026-10-30 Reel-Sammlung 134 Reels zu Skills]]; Vorgaenger
 [[2026-08-15 Akquise-Lehren aus einem Jahr KI-Agentur]]; Themenseite [[Vertrieb und Positionierung]].
