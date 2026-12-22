@@ -10,7 +10,7 @@ description: >
   "ist die Seite fertig", "Website pruefen", "vibe-coded app absichern", "go-live", "bevor wir launchen",
   "sieht das nach KI aus", "Design-Vorgaben fuer die neue Seite", "verwaiste Seiten",
   "Keyword-Kannibalisierung".
-version: 1.3.0
+version: 1.4.0
 user-invocable: true
 ---
 
@@ -105,6 +105,14 @@ RSS/`?author=1` auslesbar, Login nicht offen und unbegrenzt.
    "Was biete ich an? Was merkst du dir? Was habe ich konkret gemacht?" Kann die Person es
    nicht wiedergeben: rot (Darstellung unklar, nicht die Arbeit).
 
+6. **Angreiferliste** an der eigenen Seite, zweites Konto und Testzahlung: Skript im Nutzernamen
+   (`<script>`); ID-Tausch wie in B4; `/admin` direkt aufrufen; bei der Registrierung `role: admin`
+   mitschicken; Preis in der Anfrage aendern; Zahlung ohne Anbieter-Bestaetigung als bezahlt melden;
+   Gutschein mehrfach einloesen; minus einen Artikel bestellen; Anmeldecode durchprobieren; Datei, die kein
+   Foto ist, als Foto hochladen; KI-Anweisungen im Eingabefeld ueberschreiben; Datenbank mit dem
+   oeffentlichen Schluessel direkt abfragen (rot, wenn fremde oder nicht oeffentliche Daten kommen; lesbare
+   oeffentliche Daten sind in Ordnung). Rot ist jede Probe, die unberechtigt durchgeht. Nur eigene Systeme.
+
 ## C. Code-Audit (Auftrag an einen Sub-Agent, Ergebnis mit Fundstelle)
 
 Zuerst die **Zugriffsmatrix** (Rolle, darf lesen, darf schreiben) in die CLAUDE.md des Projekts.
@@ -152,6 +160,15 @@ Rot ist jeder dieser Punkte: Emojis als Icons; lila Verlauf im Hero; KI-Standard
 the power of ..."), Fuellsaetze; erfundene Testimonials oder Logos; Live-Adresse `*.vercel.app`,
 `*.netlify.app` statt eigener Domain; Stockfotos statt echter Fotos; ueberall gleicher Seitentitel.
 
+Weitere Merkmale, einzeln nur ein Hinweis, ab drei davon rot: halbtransparente Pillen mit Punkt und Kleinsttext; Zierstriche vor oder neben
+Textzeilen; ein einzelnes Kursivwort in Serifenschrift; Ueberschriften als Faktenaufzaehlung; mehr als eine
+Handlung im ersten Bildschirm.
+
+**Feinschliff vor dem Livegang:** Linkvorschau mit eigenem Titel, Text und Bild (nie "Create Next App");
+wenige Ausrichtungslinien; Buttontext bricht nicht um; Fokusring bleibt; nichts scrollt seitlich; keine
+Seitenspruenge auf dem Handy (`svh` statt `vh`); Fehler und Dringlichkeit in Worten, nicht nur in Rot;
+Schatten im Farbton der Flaeche; Animationen fluessig; ueberlappende Elemente als Gruppe ausblenden.
+
 ## E. Auffindbarkeit (je Seite und ueber alle Seiten)
 
 Je Seite: eigener Titel, Meta-Description, OG-Bild, Canonical, genau ein H1, `lang`, Alt-Texte, Favicon,
@@ -192,6 +209,11 @@ eine Seite je Leistung; Fallbeispiele mit Zahlen; fuenf echte FAQs; Ueber-uns mi
 Shops (Testideen aus einem Reel, Zahlen unbelegt): Newsletter-Popup erst nach 6–10 s; ab rund 50
 Produkten Filter; Produktfotos am Menschen statt flach gelegt.
 
+**Statistik ohne Banner:** "Keine Cookies" genuegt nicht, Fingerprinting wird wie ein Cookie behandelt.
+Laut Fachbeitrag von 2022 ohne Einwilligung vertretbar, wenn ausschliesslich ausgewertet wird, was der Browser beim Aufruf ohnehin
+sendet, und kein Personenbezug bleibt; Aufsichtsbehoerden sind sich uneins. Retargeting geht damit nicht.
+Keine Rechtsberatung, vor dem Einsatz aktuellen Stand pruefen.
+
 **Recht (DE):** Impressum; Datenschutzerklaerung nennt Datenerhebung, KI-Nutzung und Drittanbieter;
 bei Abos Kuendigungsbutton (§ 312k BGB) und Kuendigung nicht schwerer als Abschluss. Fachfragen nicht
 aus Reels beantworten, siehe [[Recht und Vertraege]].
@@ -203,6 +225,9 @@ Je Punkt eine Zeile: `rot | gruen | ungeprueft` — Punkt — Beleg (Befehl und 
 "Ungeprueft" nie als gruen zaehlen. Rote Punkte nicht ungefragt beheben, wenn der Auftrag "pruefen" war.
 
 ## Quellen
+
+Angreiferliste (B6), weitere KI-Merkmale, Feinschliff (D), Statistik ohne Banner (F): Sammelnotiz
+[[2026-12-22 Gespeicherte Beitraege 174 Posts]], Rechtsteil dort mit Fundstellen.
 
 Reel-Notiz [[2026-10-30 Reel-Sammlung 134 Reels zu Skills]]; Vorgaengernotizen
 [[2026-08-15 Stehende Sicherheitsregeln und Zugriffsmatrix]], Themenseite [[Sicherheit und KI-Agenten]].

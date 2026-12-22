@@ -20,7 +20,7 @@ Ordner nach `~/.claude/skills/launch-check/` kopieren (Befehle im Abschnitt "Ski
 ## Umfang
 
 - **Vorher:** Styleguide-PDF, Stil beim Namen, eine Aktionsfarbe, Komponentenbasis, Muster fuer Loeschen.
-- **Pruefen:** A von aussen (curl, dig, nc), B von Hand (Wegwerf-Mail, zweites Konto), C Code-Audit (Secrets auch im Git-Verlauf, Rechte serverseitig, Mandantentrennung mit Beleg, erfundene Pakete, Backup mit Rueckspielprobe, Zahlungen, Uploads), D KI-Spuren, E Auffindbarkeit je Seite und ueber alle Seiten (verwaiste Seiten, Keyword-Kannibalisierung, duenne Seiten per `scripts/seitenstruktur.py`), F Konversion und Recht (DE).
+- **Pruefen:** A von aussen (curl, dig, nc), B von Hand (Wegwerf-Mail, zweites Konto, Angreiferliste mit zwoelf Proben), C Code-Audit (Secrets auch im Git-Verlauf, Rechte serverseitig, Mandantentrennung mit Beleg, erfundene Pakete, Backup mit Rueckspielprobe, Zahlungen, Uploads), D KI-Spuren und Feinschliff, E Auffindbarkeit je Seite und ueber alle Seiten (verwaiste Seiten, Keyword-Kannibalisierung, duenne Seiten per `scripts/seitenstruktur.py`), F Konversion, Statistik ohne Banner und Recht (DE).
 
 ## Hintergrund
 
