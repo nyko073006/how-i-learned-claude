@@ -1,6 +1,6 @@
 ---
 name: reel-ingest
-version: 1.5.5
+version: 1.6.0
 description: Verarbeitet Reels (Instagram, YouTube Shorts, TikTok) — per Telegram oder direkt im Chat. Zwei Modi: ohne Praefix wird die gezeigte Technik in einem Projekt auf einem eigenen Branch umgesetzt; mit Praefix "design:" wird das Reel nur analysiert (Farbpalette mit Hex-Werten, Schrift-Einschaetzung, Hook-Aufbau, Schnittrhythmus, Transkript) und nichts gebaut. Nutzen, sobald ein Link auf instagram.com/reel, youtube.com/shorts oder tiktok.com kommt, ein Video-Anhang ankommt, oder ein lokaler Videopfad zur Analyse genannt wird. Dritter Modus "Sammeln": viele gespeicherte Reels (Instagram-DMs des Lesekontos, Sammlung, Linkliste) zu wenigen wiederverwendbaren Skills buendeln statt ein Skill je Reel. Nicht nutzen bei Praefix "fyi:".
 ---
 
@@ -95,7 +95,16 @@ anderer Quelle gehen direkt an `hole`. Viele Links parallel:
 Bild- und Karussell-Posts (yt-dlp: "No video formats found") holt `hole` automatisch ueber
 gallery-dl mit den Cookies des Lesekontos: Ordner `bild-<shortcode>`, jede Folie ein Frame (auf
 1080 x 1350 gebracht), kein Transkript, Video-Folien als `videos_ausgelassen` gezaehlt. Erst wenn
-auch das scheitert, kommt eine `FEHLER`-Zeile; diese im Bericht als nicht ausgewertet nennen.
+auch das scheitert, kommt eine `FEHLER`-Zeile. Dann (typisch bei gallery-dl mit 401) die oeffentliche
+Einbettungsseite versuchen, sie braucht kein Konto:
+`node scripts/embed.cjs <ZIELORDNER> <shortcode> ...` klickt durch die Folien und legt sie als
+`<ZIELORDNER>/<shortcode>/01.jpg` ab, den Text der Seite samt Caption als `text.txt` (Playwright noetig,
+anderer Ort per `PLAYWRIGHT_PFAD`; Exit 1, sobald ein Post fehlt oder unvollstaendig ist). Diese Ordner
+haben kein `dossier.json`, `steckbrief` geht damit nicht: Bilder und `text.txt` direkt lesen oder einem
+Sub-Agent geben. Video-Posts
+liefern dort hoechstens das Standbild. `aufraeumen` laesst diese Ordner stehen (kein `dossier.json`), sie
+werden nach der Auswertung von Hand geloescht. Am 22.12.2026 kamen so 30 von 33 Posts; der Rest war geloescht oder
+gesperrt. Was danach fehlt, im Bericht als nicht ausgewertet nennen.
 
 **S2. Verstehen** je Dossier wie Stufe 3: Caption, ganzes Transkript, alle Frames.
 `sammle.py steckbrief <ORDNER>...` legt je Dossier `kontaktbogen.jpg` (alle Frames) und

@@ -58,6 +58,7 @@ reel-ingest/
 ├── config.json            Umfangsbremse, Cookies, Aufbewahrung
 ├── hooks/reel_guard.sh    Hook: holt Reels mit Link automatisch
 ├── scripts/sammle.py      Sammelmodus: DM-Links, Download niedrig, Aufraeumen
+├── scripts/embed.cjs      Bild-Posts ueber die oeffentliche Einbettungsseite (Rueckfall, Playwright)
 ├── src/                   fetch, frames, palette, transcript, pipeline
 ├── references/projekte.beispiel.md Vorlage der Projekt-Registry (eigene: ~/.config/claude-skills/reel-ingest-projekte.md)
 ├── docs/                  Design und Plan (nicht im oeffentlichen Repo)
