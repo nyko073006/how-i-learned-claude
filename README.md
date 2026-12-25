@@ -21,12 +21,13 @@ Ausgangspunkt am 2026-09-24: Wochenlimit trotz Claude Max 20x regelmaessig geris
 
 ## Skills
 
-Zwoelf Skills fuer Claude Code, gespiegelt aus `~/.claude/skills/`. Jeder Ordner hat `SKILL.md` (Anweisung fuer Claude), `README.md` und meist ein Diagramm.
+Dreizehn Skills fuer Claude Code, gespiegelt aus `~/.claude/skills/`. Jeder Ordner hat `SKILL.md` (Anweisung fuer Claude), `README.md` und meist ein Diagramm.
 
 | Skill | Zweck | Abhaengigkeit |
 |---|---|---|
 | `akquise-vorlagen` | Bauplaene fuer B2B-Akquise: Kaltmail, LinkedIn-Post, Kommentar-Routine, Verkaufsgespraech | Vault in der Einstellungsdatei (liest `<VAULT>/00 Kontext/Schreibstil.md`) |
 | `app-store-wachstum` | Handgriffe, damit eine iOS-App nach dem Bau Nutzer und Umsatz bekommt | keine |
+| `gegenprobe` | Laesst Code von einem kleineren, fremden Modell angreifen, das jeden Befund durch Ausfuehren belegt; deutsche Fassung von [OStack](https://github.com/omaribrahim6/ostack) | `git`, `python3` ab 3.9 |
 | `hoehlenmensch` | Ultrakomprimierter Antwort-Modus fuer deutschsprachige Sessions | keine |
 | `ingest` | Verarbeitet Notizen im Obsidian Vault und vernetzt sie mit dem restlichen Wissen | Vault in der Einstellungsdatei; ergaenzt `lint` |
 | `launch-check` | Prueft eine KI-gebaute Website oder Web-App vor dem Livegang | `curl`, `dig`, `nc` |
