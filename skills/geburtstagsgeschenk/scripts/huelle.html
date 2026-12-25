@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Gilt auch für das Geschenk im iframe: kein Netz, nur was in dieser Datei steht. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:">
+<title>Geburtstagsgeschenk</title>
+<style>
+  :root {
+    --papier: #2b3fd6; --muster: #4a5df0; --band: #ffcf33; --band-dunkel: #e8b30f;
+    --schild: #ffffff; --tinte: #15183a; --leise: #565b85; --led: #ff4f3e; --led-aus: #33110e;
+    --rot: #e0352b; --blau: #2b6fe0;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { background: #0d1030; color: var(--tinte); overflow: hidden;
+         font: 17px/1.45 "American Typewriter", "Courier Prime", "Courier New", monospace; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid var(--tinte); outline-offset: 3px; }
+  [hidden] { display: none !important; }
+
+  /* Zwei Papierhälften, beide so groß wie das Fenster und an der Risskante beschnitten. */
+  .haelfte { position: fixed; inset: 0; background-color: var(--papier);
+    background-image:
+      linear-gradient(90deg, transparent calc(50% - 32px), var(--band-dunkel) calc(50% - 32px), var(--band) calc(50% - 28px),
+                      var(--band) calc(50% + 28px), var(--band-dunkel) calc(50% + 28px), var(--band-dunkel) calc(50% + 32px), transparent calc(50% + 32px)),
+      linear-gradient(transparent calc(50% - 32px), var(--band-dunkel) calc(50% - 32px), var(--band) calc(50% - 28px),
+                      var(--band) calc(50% + 28px), var(--band-dunkel) calc(50% + 28px), var(--band-dunkel) calc(50% + 32px), transparent calc(50% + 32px)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='132' height='132'%3E%3Cg fill='%234a5df0' stroke='%234a5df0' stroke-width='4' stroke-linecap='round'%3E%3Ccircle cx='32' cy='38' r='13' stroke='none'/%3E%3Cpath d='M41 28q6-9 14-5' fill='none'/%3E%3Cpath d='M59 16v-5M65 21h5M63 17l4-4' stroke-width='3'/%3E%3Cpath d='M92 88h16v26H92z' stroke='none'/%3E%3Cpath d='M100 86v-6' /%3E%3Cpath d='M100 62c6 8 6 14 0 15c-6-1-6-7 0-15z' stroke='none'/%3E%3Ccircle cx='100' cy='30' r='4' stroke='none'/%3E%3Ccircle cx='32' cy='100' r='4' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+    transition: transform 1.1s cubic-bezier(.6, 0, .3, 1); }
+
+  #vorn { position: fixed; inset: 0; display: flex; padding: 56px 20px 24px; overflow: auto;
+          transition: transform .7s cubic-bezier(.5, 0, .9, .4); }
+  #schild { position: relative; width: min(500px, 100%); margin: auto; padding: 74px 26px 28px; text-align: center;
+            background: var(--schild); border-radius: 10px; box-shadow: 0 10px 0 #1b2a9c; }
+  #schleife { position: absolute; left: 50%; top: -44px; width: 190px; margin-left: -95px; }
+  h1 { font-size: clamp(25px, 7vw, 34px); line-height: 1.15; text-wrap: balance; }
+  #text { margin-top: 10px; color: var(--leise); text-wrap: pretty; }
+
+  #anzeige { margin: 22px auto 0; padding: 18px 14px 12px; background: #120605; border-radius: 8px;
+             display: flex; justify-content: center; gap: clamp(8px, 3vw, 18px); }
+  .feld { flex: 0 1 auto; color: #ff9d92; font-size: 14px; }
+  .feld svg { display: block; height: clamp(34px, 10.5vw, 52px); max-width: 100%; margin: 0 auto 6px; }
+  .allein .feld svg { height: clamp(84px, 26vw, 120px); }
+  .seg { fill: var(--led-aus); } .seg.an { fill: var(--led); }
+
+  #draehte { margin-top: 20px; display: grid; gap: 6px; }
+  .draht { position: relative; height: 46px; width: 100%; background: none; border: 0; }
+  .draht::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 7px; margin-top: -3.5px;
+                   border-radius: 4px; background: var(--farbe); }
+  .draht span { position: relative; padding: 4px 14px; white-space: nowrap; background: var(--schild); }
+  .draht:hover span { text-decoration: underline; }
+  .draht.durch::before { background: linear-gradient(90deg, var(--farbe) 20%, transparent 20% 80%, var(--farbe) 80%); }
+
+  #auspacken { margin-top: 24px; padding: 14px 30px; font-size: 20px; font-weight: bold;
+               background: var(--band); border: 0; border-radius: 8px; box-shadow: 0 5px 0 var(--band-dunkel); }
+  #auspacken:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--band-dunkel); }
+
+  #inhalt { position: fixed; inset: 0; display: flex; flex-direction: column; background: #fff; }
+  #leiste { display: flex; align-items: center; gap: 16px; padding: 8px 14px; background: var(--tinte); color: #fff; font-size: 15px; }
+  #leiste p { flex: 1; min-width: 0; }
+  #leiste p, #leiste b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #leiste b { display: block; }
+  #leiste button { min-height: 40px; padding: 0 14px; background: var(--band); color: var(--tinte); border: 0; border-radius: 6px; white-space: nowrap; }
+  iframe { flex: 1; width: 100%; border: 0; }
+  #leer { margin: auto; max-width: 34em; padding: 24px; text-align: center; }
+
+  .offen #vorn { transform: translateY(110vh) rotate(7deg); }
+  .offen #links { transform: translateX(-60%) rotate(-4deg); transition-delay: .35s; }
+  .offen #rechts { transform: translateX(60%) rotate(4deg); transition-delay: .35s; }
+
+  @keyframes bumm { 0% { transform: none } 15% { transform: translate(-14px, 9px) rotate(-1.5deg) }
+    35% { transform: translate(12px, -8px) rotate(1.2deg) } 60% { transform: translate(-6px, 4px) } 100% { transform: none } }
+  .bumm #schild { animation: bumm .5s; }
+  /* Handy quer: ohne Schleife und flacher, damit die Drähte ohne Scrollen zu sehen sind. */
+  @media (max-height: 480px) {
+    #vorn { padding: 12px 20px 20px; }
+    #schleife { display: none; }
+    #schild { padding: 18px 22px; }
+    #anzeige { margin-top: 12px; padding: 10px 14px 8px; }
+    .allein .feld svg { height: 60px; }
+    #draehte { margin-top: 8px; grid-template-columns: 1fr 1fr; gap: 16px; }
+    #auspacken { margin-top: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .haelfte, #vorn { transition: none; }
+    .bumm #schild { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main id="inhalt" hidden></main>
+<div class="haelfte" id="links"></div>
+<div class="haelfte" id="rechts"></div>
+<div id="vorn">
+  <section id="schild">
+    <svg id="schleife" viewBox="0 0 190 104" aria-hidden="true">
+      <g fill="#ffcf33" stroke="#e8b30f" stroke-width="4" stroke-linejoin="round">
+        <path d="M88 60 62 100l-6-15-17 2 40-36zM102 60l26 40 6-15 17 2-40-36z"/>
+        <path d="M95 50C70 8 18 2 10 26s36 42 85 24zM95 50c25-42 77-48 85-24s-36 42-85 24z"/>
+        <rect x="80" y="36" width="30" height="29" rx="8"/>
+      </g>
+    </svg>
+    <h1 id="titel"></h1>
+    <p id="text"></p>
+    <div id="anzeige" role="timer"></div>
+    <div id="draehte" hidden>
+      <button class="draht" style="--farbe: var(--rot)"><span>Rot kappen</span></button>
+      <button class="draht" style="--farbe: var(--blau)"><span>Blau kappen</span></button>
+    </div>
+    <button id="auspacken" hidden>Auspacken</button>
+  </section>
+</div>
+
+<script>
+const DATEN = /*DATEN*/null;
+const $ = id => document.getElementById(id);
+
+// --- Entschlüsseln: HMAC-SHA256 als Schlüsselstrom, Gegenstück zu geschenk.py ---
+// Von Hand statt crypto.subtle, weil nicht jeder Browser das bei file:// anbietet.
+const K = [], H0 = [];
+for (let n = 2; K.length < 64; n++) {
+  let prim = true;
+  for (let t = 2; t * t <= n; t++) if (n % t === 0) { prim = false; break; }
+  if (!prim) continue;
+  const bruch = x => ((x - Math.floor(x)) * 2 ** 32) | 0;
+  if (H0.length < 8) H0.push(bruch(Math.sqrt(n)));
+  K.push(bruch(Math.cbrt(n)));
+}
+function sha256(daten) {
+  const puffer = new Uint8Array(((daten.length + 72) >> 6) << 6);
+  puffer.set(daten);
+  puffer[daten.length] = 0x80;
+  const sicht = new DataView(puffer.buffer), w = new Int32Array(64), h = H0.slice();
+  sicht.setUint32(puffer.length - 8, Math.floor(daten.length / 2 ** 29));
+  sicht.setUint32(puffer.length - 4, daten.length << 3);
+  const dreh = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let p = 0; p < puffer.length; p += 64) {
+    for (let i = 0; i < 16; i++) w[i] = sicht.getInt32(p + i * 4);
+    for (let i = 16; i < 64; i++) {
+      const a = w[i - 15], b = w[i - 2];
+      w[i] = w[i - 16] + (dreh(a, 7) ^ dreh(a, 18) ^ (a >>> 3)) + w[i - 7] + (dreh(b, 17) ^ dreh(b, 19) ^ (b >>> 10));
+    }
+    let [a, b, c, d, e, f, g, z] = h;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (z + (dreh(e, 6) ^ dreh(e, 11) ^ dreh(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+      const t2 = ((dreh(a, 2) ^ dreh(a, 13) ^ dreh(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      z = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, z].forEach((x, i) => h[i] = (h[i] + x) | 0);
+  }
+  const aus = new DataView(new ArrayBuffer(32));
+  h.forEach((x, i) => aus.setInt32(i * 4, x));
+  return new Uint8Array(aus.buffer);
+}
+function hmac(schluessel, daten) {      // alle Schlüssel hier sind 32 Bytes lang
+  const innen = new Uint8Array(64 + daten.length).fill(0x36, 0, 64), aussen = new Uint8Array(96).fill(0x5c, 0, 64);
+  schluessel.forEach((b, i) => { innen[i] ^= b; aussen[i] ^= b; });
+  innen.set(daten, 64);
+  aussen.set(sha256(innen), 64);
+  return sha256(aussen);
+}
+function entschluesseln() {
+  const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), text = s => new TextEncoder().encode(s);
+  const k = bytes(DATEN.k), blob = bytes(DATEN.d), rumpf = blob.subarray(0, -32), marke = blob.subarray(-32);
+  if (hmac(hmac(k, text("marke")), rumpf).some((b, i) => b !== marke[i])) throw new Error("beschädigt");
+  const strom = hmac(k, text("strom")), klar = rumpf.slice(16), block = new Uint8Array(20);
+  block.set(rumpf.subarray(0, 16));
+  for (let i = 0; i * 32 < klar.length; i++) {
+    new DataView(block.buffer).setUint32(16, i);
+    const teil = hmac(strom, block);
+    for (let j = 0; j < 32 && i * 32 + j < klar.length; j++) klar[i * 32 + j] ^= teil[j];
+  }
+  return JSON.parse(new TextDecoder().decode(klar));
+}
+
+// --- Anzeige ---
+const SEGMENTE = ["6,0 26,0 22,5 10,5", "27,1 27,25 22,22 22,6", "27,27 27,51 22,46 22,30", "6,52 26,52 22,47 10,47",
+                  "5,27 5,51 10,46 10,30", "5,1 5,25 10,22 10,6", "8,26 11,23.5 21,23.5 24,26 21,28.5 11,28.5"];
+const AN = ["abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg"];
+function felder(liste) {
+  $("anzeige").classList.toggle("allein", liste.length === 1);
+  $("anzeige").setAttribute("aria-label", liste.map(([z, n]) => z + " " + n).join(", "));
+  $("anzeige").innerHTML = liste.map(([zahl, name]) => {
+    const ziffern = String(zahl).padStart(2, "0");
+    const bild = [...ziffern].map((z, i) => `<g transform="translate(${i * 32})">` + SEGMENTE.map((p, s) =>
+      `<polygon class="seg${AN[z].includes("abcdefg"[s]) ? " an" : ""}" points="${p}"/>`).join("") + "</g>").join("");
+    return `<div class="feld" aria-hidden="true"><svg viewBox="3 0 ${ziffern.length * 32 - 6} 52">${bild}</svg>${name}</div>`;
+  }).join("");
+}
+function sagen(titel, text) { $("titel").textContent = titel; $("text").textContent = text; }
+
+const tag = s => { const [j, m, t] = s.split("-").map(Number); return new Date(j, m - 1, t); };
+const freigabe = tag(DATEN.freigabe);
+const lang = freigabe.toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" }).replaceAll(" ", "\u00a0");
+const heute = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const warten = ms => new Promise(r => setTimeout(r, ms));
+
+// --- Vor dem Geburtstag: erst die Bombe, dann der Countdown ---
+async function bombe() {
+  sagen("Du hast heute nicht Geburtstag.", "Dieses Paket zerstört sich selbst in");
+  $("draehte").hidden = false;
+  let entschaerft = false, wecken;
+  const schnitt = new Promise(r => wecken = r);
+  document.querySelectorAll(".draht").forEach(d => d.onclick = () => { entschaerft = true; d.classList.add("durch"); wecken(); });
+  for (let n = 10; n >= 0 && !entschaerft; n--) {
+    felder([[n, "Sekunden"]]);
+    await Promise.race([warten(1000), schnitt]);
+  }
+  if (!entschaerft) {
+    $("draehte").hidden = true;
+    document.body.classList.add("bumm");
+    sagen("Bumm.", "");
+  }
+  await warten(entschaerft ? 700 : 1800);
+  $("draehte").hidden = true;
+  return entschaerft ? "Entschärft. Wäre aber auch so nichts passiert." : "War nur Spaß. Dem Geschenk geht es gut.";
+}
+function countdown(nachsatz) {
+  if (DATEN.leckeier && heute() <= tag(DATEN.leckeier)) {
+    const wann = DATEN.vorher === 0 ? "am Geburtstag selbst" : DATEN.vorher === 1 ? "einen Tag vorher" : `nur ${DATEN.vorher} Tage vorher`;
+    sagen("Leckeier, erst nächstes Jahr.", `Du hast ${wann} Bescheid gesagt. Dein Geschenk gibt es am ${lang}.`);
+  } else {
+    sagen(`Nicht vor dem ${lang.replace(/\u00a0(?=\d{4})/, " ")} öffnen.`, nachsatz);
+  }
+  let letzte;
+  const ticken = () => {
+    const rest = Math.ceil((freigabe - Date.now()) / 1000);
+    if (rest <= 0) { clearInterval(uhr); return oeffnen(); }
+    if (rest === letzte) return;
+    letzte = rest;
+    if (rest <= 10) { sagen("Gleich.", ""); return felder([[rest, "Sekunden"]]); }
+    // Tage nach Kalender, damit die Zeitumstellung keinen Tag verschluckt.
+    const jetzt = new Date();
+    let tage = Math.round((freigabe - heute()) / 864e5);
+    let bis = new Date(jetzt); bis.setDate(bis.getDate() + tage);
+    if (bis > freigabe) { tage--; bis = new Date(jetzt); bis.setDate(bis.getDate() + tage); }
+    const s = Math.ceil((freigabe - bis) / 1000);
+    felder([[tage, "Tage"], [Math.floor(s / 3600), "Std"], [Math.floor(s / 60) % 60, "Min"], [s % 60, "Sek"]]);
+  };
+  const uhr = setInterval(ticken, 200);
+  ticken();
+}
+
+// --- Am Geburtstag ---
+function oeffnen() {
+  let paket;
+  try { paket = entschluesseln(); } catch (e) { paket = { fehler: true }; }
+  const inhalt = $("inhalt");
+  inhalt.hidden = false;
+  if (paket.html) {
+    const leiste = document.createElement("header"), p = document.createElement("p"), b = document.createElement("b"), knopf = document.createElement("button");
+    leiste.id = "leiste";
+    b.textContent = paket.titel;
+    p.append(b, `von Claude, ${paket.laeufe} ${paket.laeufe === 1 ? "Lauf" : "Läufe"}`);
+    knopf.textContent = "Sichern";
+    knopf.onclick = () => {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([paket.html], { type: "text/html" }));
+      a.download = paket.titel.replace(/[^\p{L}\p{N} _-]/gu, "").trim() + ".html";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+    leiste.append(p, knopf);
+    const rahmen = document.createElement("iframe");
+    rahmen.title = paket.titel;
+    rahmen.sandbox = "allow-scripts allow-modals allow-forms allow-downloads allow-pointer-lock";
+    rahmen.allow = "fullscreen; autoplay";
+    rahmen.srcdoc = paket.html;
+    rahmen.onload = () => rahmen.focus();
+    inhalt.append(leiste, rahmen);
+  } else {
+    const leer = document.createElement("p");
+    leer.id = "leer";
+    leer.textContent = paket.fehler ? "Die Datei ist beschädigt, das Geschenk lässt sich nicht lesen."
+      : "Hier ist nichts drin. Kein einziger Baulauf hat geklappt. Woran es lag, sagt Claude dir mit /geburtstagsgeschenk.";
+    inhalt.append(leer);
+  }
+  // Risskante in der Mitte, gleiche Zacken für beide Hälften. Erst jetzt, sonst sieht man die Naht vorher.
+  const zacken = Array.from({ length: 41 }, (_, i) => `calc(50% + ${i % 2 ? 9 : -9}px) ${i * 2.5}%`);
+  $("links").style.clipPath = `polygon(0 0, ${zacken.join(", ")}, 0 100%)`;
+  $("rechts").style.clipPath = `polygon(100% 0, ${zacken.join(", ")}, 100% 100%)`;
+  document.body.classList.add("offen");
+  $("schild").inert = true;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  setTimeout(() => ["vorn", "links", "rechts"].forEach(id => $(id).hidden = true), still ? 0 : 1500);
+}
+
+if (Date.now() >= freigabe) {
+  sagen(+heute() === +freigabe ? "Alles Gute zum Geburtstag!" : "Für dich.", "Claude hat heimlich was gebaut.");
+  $("anzeige").hidden = true;
+  $("auspacken").hidden = false;
+  $("auspacken").onclick = oeffnen;
+} else if (DATEN.leckeier && +heute() === +tag(DATEN.leckeier)) {
+  countdown("");          // heute ist Geburtstag, die Bombe würde lügen
+} else {
+  bombe().then(countdown);
+}
+</script>
+</body>
+</html>
