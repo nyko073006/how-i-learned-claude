@@ -47,7 +47,7 @@ Das Skript legt zwei Wegwerf-Worktrees auf der Basis an. Im ersten liegt die gan
 | 0 | Tests fallen ohne den Fix |
 | 1 | Tests bleiben ohne den Fix grün, sie beweisen nichts |
 | 2 | nicht beurteilbar, etwa weil die Tests schon mit Fix rot sind |
-| 3 | rot nur durch Compile- oder Importfehler, oder es liefen keine Tests |
+| 3 | rot nur durch Compile- oder Importfehler, eine fehlende Datei des Fix, oder es liefen keine Tests |
 
 ## Was belegt ist
 
@@ -60,8 +60,8 @@ Das Skript legt zwei Wegwerf-Worktrees auf der Basis an. Im ersten liegt die gan
 - Der eigene Fall ist ein einzelner Fall. Er zeigt nicht, dass kleine Modelle besser prüfen als große.
 - Ob die Methode insgesamt weniger Fehler durchlässt, habe ich nicht gemessen. Der Vergleich von OStack misst nur die Prüfer, nicht den ganzen Ablauf.
 - `ohne_fix.py` lief nur mit Python-Tests unter macOS. Xcode, Godot und Node sind nicht erprobt.
-- Compile- und Importfehler erkennt das Skript an der Ausgabe. Eine unbekannte Fehlermeldung kann als Exit 0 durchgehen, deshalb zeigt es die letzten 15 Zeilen. Bei Java ist das belegt: Typfehler und Meldungen im Maven-Format erkennt es nicht.
-- `node_modules`, `.venv` und `venv` sind verlinkt, ein Testlauf schreibt dort wie sonst auch.
+- Compile- und Importfehler erkennt das Skript an der Ausgabe. Dasselbe gilt für Dateien, die ohne den Fix fehlen, dort kann ein gleichnamiger Pfad auch fälschlich Exit 3 ergeben. Eine unbekannte Fehlermeldung kann als Exit 0 durchgehen, deshalb zeigt es die letzten 15 Zeilen. Bei Java ist das belegt: Typfehler und Meldungen im Maven-Format erkennt es nicht.
+- `node_modules`, `.venv` und `venv` sind verlinkt, ein Testlauf schreibt dort ins Original. Führt ein Link darin zurück ins Repo (npm-Workspace, editierbar installiertes Paket), testet er den Code des Originals: Dann ist Exit 1 nicht verlässlich. `uv run` kann die venv auf den gelöschten Worktree verbiegen.
 - Verschiebt ein Test einen Prozess in eine eigene Sitzung, beendet das Skript ihn nicht.
 
 ## Unterschiede zu OStack

@@ -1,7 +1,7 @@
 ---
 name: gegenprobe
 description: Code bauen oder reparieren und danach von einem kleineren, fremden Modell angreifen lassen, das jeden Befund durch Ausführen belegt. Nutzen bei "Gegenprobe", "prüf meinen Diff", "kann das gemergt werden", "hält der Fix", "beweist der Test etwas" oder vor einem Pull Request.
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Gegenprobe
@@ -22,7 +22,9 @@ Du schreibst den Code. Ein kleineres Modell versucht Runde für Runde, ihn zu br
    | 0 | Tests fallen ohne den Fix | weiter |
    | 1 | Tests bleiben ohne den Fix grün | Test umschreiben, er beweist nichts |
    | 2 | nicht beurteilbar | Meldung lesen, Einrichtung klären |
-   | 3 | rot nur durch Compile- oder Importfehler, oder es liefen keine Tests | Stub anlegen oder die Ausgabe selbst beurteilen |
+   | 3 | rot nur durch Compile- oder Importfehler, eine fehlende Datei des Fix, oder es liefen keine Tests | Stub anlegen oder die Ausgabe selbst beurteilen |
+
+Bei npm-Workspaces und editierbar installierten Python-Paketen ist Exit 1 nicht verlässlich: Der Test kann über `node_modules` oder die venv den Code des Originals laden. Starte dort nicht mit `uv run`, das kann die venv auf den gelöschten Worktree verbiegen.
 
 Schreibe den Code selbst. Weitere Agenten startest du nur zum Prüfen.
 
