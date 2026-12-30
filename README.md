@@ -21,7 +21,7 @@ Ausgangspunkt am 2026-09-24: Wochenlimit trotz Claude Max 20x regelmaessig geris
 
 ## Skills
 
-Dreizehn Skills fuer Claude Code, gespiegelt aus `~/.claude/skills/`. Jeder Ordner hat `SKILL.md` (Anweisung fuer Claude), `README.md` und meist ein Diagramm.
+Zwoelf Skills fuer Claude Code, gespiegelt aus `~/.claude/skills/`. Jeder Ordner hat `SKILL.md` (Anweisung fuer Claude), `README.md` und meist ein Diagramm.
 
 | Skill | Zweck | Abhaengigkeit |
 |---|---|---|
@@ -37,7 +37,6 @@ Dreizehn Skills fuer Claude Code, gespiegelt aus `~/.claude/skills/`. Jeder Ordn
 | `reload-verlust` | Prueft nach einem Neuladen von Obsidian, was an Claude-Sitzungen verloren ging | nur macOS; Vault in der Einstellungsdatei (`repo_wurzeln` optional); Cockpit-Statuszeile optional |
 | `skill-creator` | Veroeffentlicht einen Skill ueber alle Ebenen des Skill-Lifecycles | Einstellungsdatei (`skill_repo`, `oeffentlich_repo`, `sperrliste`) |
 | `unbeaufsichtigt` | Laeufe ohne Nutzer am Platz zu Ende bringen | keine |
-| `verknuepfen` | Setzt Wikilinks auf Entitaeten in Obsidian-Notizen | braucht den Skill `lint` (importiert `vault_lint`), der hier nicht mehr enthalten ist, und laeuft ohne ihn nicht; Vault in der Einstellungsdatei; optional qmd und Node fuer `nachbarn` |
 
 ### Installation
 
@@ -65,8 +64,8 @@ mkdir -p ~/.config/claude-skills && cp -n skills/einstellungen.beispiel.json ~/.
 
 Danach in `~/.config/claude-skills/einstellungen.json` den eigenen `vault` eintragen. In der Vorlage sind die meisten Werte leer (`""` oder `[]`), vorbelegt sind nur `repo_wurzeln` und `sperrliste`; ein leerer Wert wirkt wie ein fehlender. Ist `vault` leer, fragen die Skills beim ersten Aufruf nach dem Pfad und tragen ihn ein. Was das je Schluessel bedeutet:
 
-- `vault`: `verknuepfen` und `reload-verlust` brechen mit Klartext und Exit 2 ab, ebenso, wenn der Ordner nicht existiert. `skill-creator` (`publish_skill.py`) warnt nur und laesst den Vault-Doku-Schritt weg. Ist `vault` gesetzt, braucht `publish_skill.py` den Ordner `<VAULT>/03 Bereiche/Skills`; fehlt er, Exit 2, bevor etwas geschrieben wird.
-- `dienst_ordner`: leer heisst, in `verknuepfen` entfaellt die Grenze fuer dienstliche Notizen (keine Notiz gilt als dienstlich).
+- `vault`: `reload-verlust` bricht mit Klartext und Exit 2 ab, ebenso, wenn der Ordner nicht existiert. `skill-creator` (`publish_skill.py`) warnt nur und laesst den Vault-Doku-Schritt weg. Ist `vault` gesetzt, braucht `publish_skill.py` den Ordner `<VAULT>/03 Bereiche/Skills`; fehlt er, Exit 2, bevor etwas geschrieben wird.
+- `dienst_ordner`: braucht derzeit kein Skill in diesem Repo, leer lassen.
 - `repo_wurzeln`: fehlt der Schluessel, gilt `~/Developer`.
 - `skill_repo`: Pflicht fuer `publish_skill.py` (oder `--repo-dir`); fehlt er, Abbruch mit Exit 2.
 - `skill_remote`: optional; fehlt er, laeuft der Push ueber ein vorhandenes `origin` weiter. `--create-remote` bricht nur dann mit Exit 2 ab, wenn es noch kein `origin` gibt, und zwar vor dem Versionssprung.
@@ -77,7 +76,7 @@ Danach in `~/.config/claude-skills/einstellungen.json` den eigenen `vault` eintr
 
 ## Was hier fehlt, mit Absicht
 
-- Der Skill `lint`. Seit dem 30.12.2026 nicht mehr Teil dieses Repos.
+- Die Skills `lint` und `verknuepfen`. Seit dem 30.12.2026 nicht mehr Teil dieses Repos.
 - Handoff-Dateien. Session-Zustand, kein Inhalt. Stehen in der `.gitignore`.
 - Screenshots des Skool-Classrooms. Kursmaterial eines bezahlten Kurses und mein Account. Die `![[...]]`-Einbettungen im Lernplan zeigen deshalb hier ins Leere.
 - Daily Notes, Memory-Dateien und die vollstaendige `settings.json`. Enthalten Kontext aus anderen Projekten.
