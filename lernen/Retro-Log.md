@@ -12,6 +12,170 @@ chat_url: unbekannt
 
 Datierte Eintraege, was an Regeln oder Settings geaendert wurde, warum, und ob es gewirkt hat. Neueste Eintraege oben.
 
+## 2026-12-30 Limit ausreizen: Effort max bis zum Reset
+
+### Änderung
+
+- Nyko am 30.12., 09:42: Wochenlimit nutzen. Stand 44 %, Reset 01.01.2027, 06:00. `env.CLAUDE_CODE_EFFORT_LEVEL = "max"`, Sicherung `settings.json.bak-2026-12-30`. Dazu `"model": "fable"` (Nyko: „Fable als Lead“), vorher `opus[1m]`.
+- `zurueck.py` leert den Wert jetzt, statt den Schlüssel zu löschen: Leer schlägt ein geerbtes `max` (Messung vom 24.12.). Sicherung `zurueck.py.bak-2026-12-30`.
+- Vier Chats dazu (Auswahl Nyko): 31 Fehlersuche SAIN, 32 [[CoreMetrics - PMO HUB|CoreMetrics]] (R48, R66, Fehlersuche), 33 Fehlersuche [[Patina Charts - PMO HUB|Patina Charts]], 34 Recherche.
+- Rückbau von Effort und Modell als `limit-zurueck` im Sammeljob, 01.01.2027, 06:00. Der Befehl `limit-ausreizen` beschreibt jetzt den Sammeljob.
+
+### Messung
+
+- Tempo vorher: 38 auf 44 % in 24 Stunden (0,25 je Stunde), nötig wären 1,26.
+- Neue Sitzung vorher `medium`, nachher `max`. Die vier Chats laufen laut Transkript mit Fable 5.2 und `max`. Rückbau an einer Kopie: Ergebnis gleich dem Ausgangsstand. Scharfer Aufruf vor der Frist: „noch nicht faellig“.
+
+- 10:11 Uhr: 51 %, also 7 Punkte in 25 Minuten (rund 17 je Stunde). Nach Listenpreis geschätzt kamen 41 % davon aus Chat 31 und 35 % aus Chat 33, überwiegend aus Opus-Sub-Agents. Um 10:13 Uhr liefen über 35 Sub-Agents gleichzeitig. Hochgerechnet wäre das Limit um 13 Uhr voll gewesen, 41 Stunden vor dem Reset.
+- Deshalb seit 10:14 Uhr: Die vier Chats halten bei 70 % an und starten höchstens drei Sub-Agents gleichzeitig (Grenze vom Lead, nicht von Nyko). Check-in am 31.12. um 11:52 Uhr in Chat 30 (Nyko: „morgen mittag check in dann müssen wir richtig abfeuern“).
+
+- 15:00 Uhr: 68 %. Seit Mittag nur noch 3 bis 4 Punkte in drei Stunden, weil die großen Leserunden durch waren. SAIN und die Recherche wurden von selbst fertig, angehalten hat nur CoreMetrics.
+- Nyko dazu: „warum 70% grenze können ja mit weniger effort weiter machen“. Grenze aufgehoben, seit 15:02 Uhr Effort `high` statt `max`. Zwei frische Chats führen die Fehlersuche fort: 37 CoreMetrics, 38 Patina Charts.
+- Verbrauch seit 12 Uhr nach Listenpreis: nur 16 % sind Ausgabe, der Rest ist Kontext. Teuerster Chat war 32 mit 965.000 Token Verlauf. 1 Punkt entspricht rund 86 Dollar Listenpreis (zwei Zeiträume, 86 und 85).
+- `zurueck.py` kennt jetzt auch `--effort-weg <Stufe>`, sonst hätte der Rückbau `high` stehen lassen. An Kopien mit `high`, `max` und `medium` geprobt, der Auftrag im Sammeljob ist erneuert.
+
+### Offen
+
+- Nach dem Reset nachtragen: Wochenstand, Protokoll des Rückbaus (`pruefen.py --frist 2027-01-01T06:00 --start 2026-12-30T09:42`).
+
+## 2026-12-27 Schnellmodus
+
+Anlass: Nyko: „immernoch etwas zu restriktiv und langsam“, „will schnell sein“. Freigabe für alle vier Punkte am selben Tag, dazu: „codex kann wieder mehr machen … das abwechseln find ich grundsätzlich gut“.
+
+### Änderung
+
+- Weniger Rückfragen, Prüfung nach Risiko (Familien wechseln weiter ab, eine Prüfung am Ende), Übergabe nur auf Zuruf oder ab 175k (Cockpit `handoffWhenDone` aus), CLAUDE.md 349 auf 44 Zeilen. Abläufe: [[Arbeitsablaeufe]].
+- Zurück: Dateien aus `~/.claude/backups/2026-12-27-schnellmodus/`, Cockpit-Schalter „Nach erledigtem Auftrag ohne Zuruf übergeben“ an.
+
+### Vorher (20. bis 27.12., 578 Sitzungen, [[Tempo-Messung 2026-12-27 vorher]])
+
+- 289 Unterbrechungen mit 653 Fragen (50 je 100 Sitzungen), 327 Übergaben, 159 Codex-Reviews, 114 Codex-Re-Reviews, 201 `task-reviewer`.
+
+### Messung
+
+- Zeitjob `tempo-messung-nachher` misst 2026-12-27T04:32 bis 2027-01-03T04:32 und legt das Ergebnis in `01 Inbox/`. Dazu von Hand die Fehlerlogs seit dem 27.12. auf durchgerutschte Fehler lesen: Die zählt das Skript nicht. Sitzungen, die vor der Umstellung liefen, folgen noch den alten Regeln.
+
+## 2026-12-26 Codex-Sparmodus: Wirkung und Abschluss
+
+Anlass: Codex stand am 23.12. bei 93 %. Seit 17:36 prüfte Codex nur noch Abschlussreviews und begründete Fälle, gebaut hat Claude. Handoff: [[2026-12-23-Handoff-codex-sparmodus]].
+
+### Änderung
+
+- Punkt „Codex-Sparmodus“ aus `~/.claude/CLAUDE.md` entfernt, es gilt wieder der Grundsatz vom 15.12. Die Mechanik in `regeln.md` und `codex-sparen.json` bleibt und ist aus.
+
+### Messung
+
+- Codex wurde früher zurückgesetzt als angezeigt: am 26.12. um 03:21 Uhr statt um 23:12 Uhr (Fensterende in den Codex-Protokollen springt auf 02.01.2027, 03:21). Der Sparmodus galt also 2,4 statt 3,2 Tage. Das im Handoff vorgesehene Fenster bis 23:12 mischt beides (107 Sitzungen, 74 Einheiten), deshalb hier getrennt.
+
+| Codex je Tag | Vorher (19.12., 23:12 bis 23.12., 17:36) | Sparmodus (bis 26.12., 03:21) | Nach dem Reset (bis 26.12., 23:12) |
+|---|---|---|---|
+| Sitzungen (gesamt im Fenster) | 152 (573) | 11 (27) | 97 (80) |
+| Einheiten (gesamt im Fenster) | 80,6 (304) | 8,5 (20) | 64,3 (53) |
+| davon Bauen | 29,6 | 0 | 2,2 |
+| davon Re-Reviews | 18,2 | 0,7 | 17,1 |
+| davon Reviews | 15,8 | 0,5 | 6,8 |
+| davon Abschlussreviews | 5,2 | 5,2 | 9,1 |
+| davon Spec-Prüfungen | 1,1 | 2,1 | 22,8 |
+
+- Limit: von 93 % auf 99 %, also 6 Punkte in 58 Stunden, vorher 93 Punkte in 90 Stunden. Bis zum tatsächlichen Reset hat es gereicht. Ob es bis 23:12 Uhr gereicht hätte, ist nicht messbar; bei 99 % blieb nur 1 Punkt.
+- Claude im selben Vergleich: 27 Wochenprozent je Tag vorher, 82 während des Sparmodus. `umsetzer` stieg von 2,8 auf 21,7 je Tag, `task-reviewer` von 3,9 auf 12,7. Der Rückgang bei Codex kommt also nicht daher, dass insgesamt weniger lief.
+- Abgelehnte Aufträge: 6, alle aus den Proben am 23.12. zwischen 17:25 und 17:41 Uhr. Danach schickte keine Sitzung mehr einen Auftrag, den der Agent ablehnen musste.
+- Vorbehalte: Einheiten sind keine Limit-Prozente. Der Anstieg bei Claude hat weitere Gründe (Gratis-Reset, Effort `max` bis 24.12., 17:30, zusätzliche Leadrecherche) und ist nicht der Preis des Sparmodus. Ein Teil der Codex-Arbeit war nur aufgeschoben: Mehrere Prüfungen warteten laut Daily Note vom 25.12. auf den Reset. Wie gut die Ersatzprüfer Fehler fanden, ist nicht gemessen.
+
+### Offen
+
+- Seit dem Reset stand Codex nach knapp 20 Stunden schon bei 16 %.
+
+**Urteil:** Der Sparmodus hat gewirkt: Der Codex-Verbrauch je Tag fiel um 89 %, die Abschlussreviews liefen unverändert weiter und das Limit hielt bis zum vorgezogenen Reset, wenn auch nur knapp und mit teils aufgeschobener Arbeit.
+
+## 2026-12-25 Prüfen heißt ausführen: ohne_fix.py, agy stellt nach, OStack
+
+Anlass: [[2026-12-25 OStack - billiges Modell versucht den Fix zu brechen]]. Von Nyko am 25.12.2026 entschieden.
+
+### Änderung
+
+- `umsetzer.md`: Bei Fehlerkorrekturen mit Tests läuft vor dem Bericht `~/.claude/werkzeuge/ohne_fix.py`. Es zeigt, ob der Test ohne den Fix rot wird.
+- `regeln.md`: Der agy-Aufrufer stellt jeden Code-Befund ab Important selbst nach, mit Befehl, Ausgabe und Exit-Code.
+- `codex.md`: Ausnahme für `gpt-6.2-sol` mit `medium`, nur mit der Zeile `Gegenprobe: kleiner Prüfer`.
+- Skill [[gegenprobe]] installiert, deutsche Fassung von OStack, Modellwahl in `~/.config/gegenprobe/modelle.md`. Er ersetzt das am selben Tag installierte `ostack`.
+
+### Messung
+
+- Beide Regeln am Wegwerf-Repo geprüft: Der agy-Aufrufer stellte zwei Befunde nach. Der Umsetzer nutzte das Werkzeug erst in einer frischen Sitzung, weil laufende Sitzungen ihre Agenten beim Start laden.
+
+### Offen
+
+- Wie oft meldet `ohne_fix.py` in echten Aufträgen `WERTLOS`? Wie viele agy-Befunde fallen beim Nachstellen weg?
+- Erledigt am 28.12.2026: fünf Fehler in `ohne_fix.py` repariert und als Version 1.0.1 veröffentlicht, siehe [[03 Bereiche/Skills/Fehlerlog|Fehlerlog Skills]], Eintrag 2026-12-26.
+
+### Nachtrag 2026-12-26: GPT-6.2-Sol ausprobiert
+
+Ein Lauf je Modell mit dem Auftrag aus [[gegenprobe]], Codex 0.179.0, Fast an, isolierte Klone. Jeden Befund hat Claude an eigenen Testrepos nachgestellt.
+
+| | Sol, medium (klein) | Astra, high (Schluss) |
+|---|---|---|
+| Gegenstand | `baa91dc` | `5afcbfa` (Branchspitze, wie installiert) |
+| Dauer | 51 s | 118 s |
+| Output-Tokens | 2.501 | 4.360 |
+| Input-Tokens (davon Cache) | 193.808 (148.564) | 298.784 (261.767) |
+| Befunde | 4 | 6 |
+| nachstellbar | 4 | 6 |
+| nach Durchsicht gültig | 3 | 5 |
+| Urteil | ÄNDERN | ÄNDERN |
+
+- Sol: Von den drei gültigen Befunden war einer bekannt und behoben (`git worktree prune` entfernt fremde Einträge), einer ist inzwischen als Ausnahme dokumentiert (`node_modules` verlinkt), einer ist neu (Datei wird zum Ordner, Exit 2). Gestrichen: Testbefehl mit angehängtem zweitem Prüfschritt, das Skript bewertet den Exit-Code des ganzen Befehls.
+- Übersehen hat Sol zwei der drei Fehler, die Haiku 5.5 am selben Stand belegt hatte (Compilerfehler von Java und Kotlin, „Parse Error“ ohne Doppelpunkt), und alle fünf gültigen Befunde von Astra. Die steckten auch schon in `baa91dc`.
+- Astra: Gestrichen wurde ein Testtext, der selbst „no tests ran“ enthält, konstruiert und auf der vorsichtigen Seite. Sols neuen Fehler hat Astra nicht gemeldet.
+- Grenzen: ein Lauf je Modell, verschiedene Stände und Aufwände. Korrekturrunden liefen nicht, weil der Auftrag nur einen Lauf vorsah. Am Codex-Limit ist der Verbrauch nicht ablesbar (Anzeige in ganzen Prozent, andere Chats liefen parallel).
+
+**Urteil:** Sol taugt als schneller erster Prüfer mit belegten Befunden, ersetzt aber den Schlussprüfer nicht, denn die schwereren Fehler fand nur Astra.
+
+## 2026-12-23 Limit ausreizen: Effort max bis zum Reset
+
+### Änderung
+
+- Nyko am 23.12. gegen 17:15: Effort `max` einschalten. Der Gratis-Reset ist eingelöst, Stand 0 % um 17:12, normaler Reset 25.12., 06:00. Damit greift die Bedingung vom 22.12. (Stand abends unter 45 %).
+- `env.CLAUDE_CODE_EFFORT_LEVEL = "max"` in `~/.claude/settings.json`, Sicherung `settings.json.bak-2026-12-23`. Modell und `ultracode` unverändert.
+- Rückbau `zurueck.py --effort-max-weg` am 25.12. um 06:00, zweiter Lauf 07:00. Er steht als `limit-zurueck` im Sammeljob statt in einem eigenen LaunchAgent. Der Skill `limit-ausreizen` beschreibt noch den LaunchAgent.
+- Dazu zwei neue Läufe auf Claude: eine Recherche und ein Projekt-Plan, Task 1 bis 11.
+- Codex-Sparmodus (am selben Tag eingeführt, siehe [[00 Kontext/Claude.MD/Changelog|Changelog]]) gilt seit 17:36 auch fürs Bauen, Nyko: „Ja, Bauen sperren“. Bis zum Codex-Reset baut und korrigiert Claude.
+
+### Messung
+
+- Neue Sitzung vorher `auto (currently medium)`, nachher `max`. Rückbau an einer Kopie geprobt: Ergebnis gleich dem Ausgangsstand. Scharfer Aufruf vor der Frist: „noch nicht faellig“, Datei unverändert.
+- Tempo: letzte 24 Stunden 14 Punkte (0,6 je Stunde), nötig wären 2,7. Bester 37-Stunden-Lauf bisher 73 Punkte (ab 30.11.).
+- Codex 93 %, Reset 26.12., 23:12.
+- Bausperre am echten `codex`-Agenten: Bauauftrag ohne Grund, mit `Codex-Grund: risiko` (auch als `Modus: umsetzen`) und als Folgeauftrag abgelehnt, je 12 bis 20 Sekunden. Codex lief dabei nicht an (983 Sitzungsdateien vorher und nachher). Im Trockenlauf bleiben Pläne, Abschlussreviews und Bauaufträge mit `Codex-Grund: nutzer` frei.
+- `sdd-aufgabe` simuliert: Ohne `implFallback` landen die Fix-Runden 1 und 2 bei Sonnet statt Opus. Verlangt Nyko Codex, geht das nur mit `komplex: true` ohne `impl` und der Zeile in `context` (steht in [[SDD-Rollenfolge]]).
+- Stolperstelle: `claude -p` in einem Heredoc-Skript liest den Rest des Skripts als Eingabe. Immer mit `</dev/null` aufrufen.
+
+### Offen
+
+- Nachgetragen am 25.12., 21:50 Uhr: Wochenstand vor dem Reset 98 % (letzter Eintrag 01:53), also 98 Punkte in 36,7 Stunden (2,7 je Stunde). Der bisher beste Lauf dieser Länge hatte 73.
+- `max` galt nur vom 23.12., 17:19 bis zum 24.12., 17:30 Uhr, danach auf Nykos Vorschlag `high`. `high` spart gemessen grob 15 % je Antwort, weil der Kontext den größten Teil kostet.
+- Rückbau gelaufen: `limit-zurueck` um 06:00 und 07:00 „nichts mehr zu tun“, `effort-high-weg` hat den Wert um 06:01 geleert.
+- Nyko hat am 25.12. gegen 10:30 Uhr in sechs Tabs per `/effort` `medium` gewählt. Das steht seitdem als Standard für alle neuen Opus-Sitzungen (`claude-opus-5-5` und `claude-opus-5-6`). Die globale CLAUDE.md nennt für Opus als Lead weiter `high`.
+- Die Claude-Anmeldung ist erneuert und gilt bis 20.01.2027 (geprüft am 24.12.).
+
+## 2026-12-22 Limit ausreizen mit Gratis-Reset: Zielkurve und Wache statt Effort max
+
+### Änderung
+
+- Nyko am 22.12. um 09:08: Gratis-Reset (Weekly reset) bis 25.12. nutzen, normaler Reset 25.12., 06:00. Stand 70 %, verfügbar also 30 + 100 Punkte in 69 Stunden.
+- Entschieden: Weekly reset nahe 100 % einlösen, dazu SAIN, PS5-Spiel und ein Rechenmodell als lange Läufe. Effort bleibt, kein `max`, `settings.json` unverändert.
+- Neu: `~/.claude/limit-zurueck/wache.py` mit launchd-Auftrag `de.nyko.limit-wache` (alle zehn Minuten, ohne KI). Zielkurve: 100 % bis 23.12., 00:00, nach dem Einlösen 100 % bis 25.12., 06:00. Meldet per Telegram ab 90 % und bei Rückstand, trägt sich zur Frist aus. Protokoll in `~/.claude/limit-zurueck/wache.log`, nicht in `~/Library/Logs`.
+
+### Messung
+
+- Limittag ab 21.12., 06:00: 27 Punkte bei 11,8 Mio. Output-Tokens. In diesem Tempo wären es bis Freitag rund 78 von 130 Punkten.
+- Proben mit simulierten Verläufen grün, Gegenproben rot, Testnachricht zugestellt. Codex (Astra) prüfte dreimal: acht Befunde, dann zwei neue, zuletzt keiner mit praktisch erreichbarem Auslöser. Codex nennt zwei Restpunkte weiter kritisch, der Lead hat sie geparkt.
+- PS5-Spiel auf Nykos Zuruf mit Fable als Lead: `.claude/settings.local.json` im Worktree `ps5-afk-inhalte-f`, Rückbau per `de.nyko.ps5-fable-zurueck` am 25.12., 06:01.
+
+### Offen
+
+- Wirkung nach dem 25.12. nachtragen: Stand vor dem Einlösen und danach (`wache-stand-2026-12-25.json`).
+- Falls der Stand am 23.12. abends unter 45 % liegt: Effort `max` mit Rückbau zur Frist.
+
 ## 2026-12-16 – Direkte Umsetzung oder SDD
 
 Kleine, risikoarme Änderungen, Texte, Prototypen und Experimente werden kurz geplant, direkt umgesetzt und getestet. Anschließend prüft die andere Modellfamilie. Für neue Apps, größere Funktionen, Architekturänderungen, Datenbankmigrationen, komplexe Änderungen über mehrere Dateien oder hohe Fehlerkosten gilt SDD. Die Planpflicht bleibt bestehen.
@@ -229,6 +393,8 @@ Die Sollkurve hat das Limit gehalten, aber zur falschen Zeit gebremst: früh in 
 | 2026-12-13 | Abnahme Reviews zu Codex: `sdd-aufgabe` Standard und `a.datengrenze: true` an Probe-Task (div mit ValueError) | Abnahme | wf_635ebba5-329, wf_28bb1809-765 | 39.337 (28.538 + 10.799; 8 + 2 Agenten, 6,6 und 1,8 min) | Satz vom Start: Trail beweist, welche Rollen bauen und prüfen. Geliefert: Standard nur `codex` als Prüfer (4×), Fix 3 auf Opus; Datengrenze nur `task-reviewer` Opus. Kein Mehrwert am Code (Probe-Task); Nebenbefund: `codex` lässt drei Fix-Runden über Berichtsbelege laufen, obwohl der Code ab Runde 0 stimmte. | lohnt als Abnahme, sonst nicht nötig |
 | 2026-12-14 | FCC-Agent: Abnahmen 1–10 (Plan-Tasks 9–18) per `sdd-aufgabe` je Task, Umsetzer Opus bzw. Sonnet, Prüfer nur task-reviewer (Datengrenze), dazu Abschlussreview | Planumsetzung | wf_9a527ccb-a5c, wf_33a27cd1-067, wf_e6635f17-73a, wf_9421e39e-3c8, wf_7b1a38df-3ec, wf_18794ce5-eb0, wf_49128106-38b, wf_8befc57a-882, wf_4ef11a66-9fa, wf_0f3c8c77-a9e, wf_9a8621a5-a1e, wf_bfed26a1-143, wf_dad7a7cc-916, wf_c9c4238e-91b, wf_82586b33-7ba, wf_1d967d44-e95 | nicht gemessen (subagent_tokens zusammen rund 4,9 Mio., keine Output-Tokens) | Satz vom Start: je Task Umsetzer und Review in fester Schleife, laut Zählweise solo. Über solo hinaus: nichts, was die Zählweise wertet. Die wertvollen Funde kamen aus den Echtmessungen der Abnahmen (CLAUDE.md-Leck A3, role=system-Turn A9) und aus task-reviewer (Locale-Leck A2, Sachwort-Lesen A4, Spec-Abweichung A6). | kein Workflow-Mehrwert; Ablauf trägt, fortsetzen nach needs-ruling sechsmal sauber |
 | 2026-12-15 | Anbieter und FCC: Abschlussrunde in 4 Paketen plus Abschluss-Fix per `sdd-aufgabe` (Astra baut, Opus prüft) | Planumsetzung | wf_5f536515-82d, wf_e6b01e79-e55, wf_e467dd41-a36, wf_0e07b8e4-d5a, wf_3ec267b6-753 (wf_25df5d53-932 beim Prozessneustart ohne Wirkung gestorben) | Aufrufer Sonnet 5.610–7.688, Reviews Opus 21.462–46.206 Output je Lauf; Codex gesamt 122.809–198.309 je Lauf | Satz vom Start: Astra baut, Opus prüft aus der anderen Familie, laut Zählweise solo. Über solo hinaus: nichts. Die wertvollen Funde kamen aus den Task-Reviews (TOML-Array, sameFile, gebundene IDE-Clients) und dem getrennten Abschlussreview (FCC-Tokens im Claude-Tageszähler, Windows-Marker). | kein Workflow-Mehrwert; alle 5 Läufe ohne Fix-Schleife freigegeben, fortsetzen trug die Fix-Runde |
+| 2026-12-19 | Glasscockpit Startkontext-Wächter: Task 1 bis 5 in fünf Läufen sdd-aufgabe (Sonnet/Astra baut, Gegenfamilie prüft, Fix-Runde), Abschlussreview und Fix-Runde direkt gespawnt | Planumsetzung | wf_0f9d40d0-13b, wf_e3408f3d-695, wf_c8518605-824, wf_754bb77f-09d, wf_c6b4eff6-090 | nicht gemessen (subagent_tokens zählen nicht) | Satz vom Start: Review- und Fixkette mit der richtigen Prüferfamilie ohne Weiterreichen durch den Lead; das ist solo laut Zählweise. Über solo hinaus: nichts, was die Zählweise wertet. Zweimal musste der Lead nach dem Lauf selbst nachbessern (Task 3: providers.test rot durch vom Plan vorgegebenes kind === "claude", Handoff-Reihenfolge still geändert), weil der Lauf nur die Testdateien des Briefs laufen ließ. | kein Workflow-Mehrwert; Ablauf trägt |
+| 2026-12-21 | Glasscockpit Plan 48 Chat-Status und Übersicht: 17 Tasks sdd-aufgabe (Astra baut, Opus prüft; Sonnet T1/T2/T6/T15, Codex prüft) | Planumsetzung | wf_6a3d3bf6-226 … wf_5ec4be2a-9d6 (21 Läufe) | nicht gemessen (subagent_tokens rund 5,4 Mio. sind keine Output-Tokens) | Satz vom Start nur je Task (Umsetzer plus Fremdprüfung). Über solo hinaus: nichts, sdd-aufgabe ist die Rollenfolge selbst (Umsetzer, codex, task-reviewer zählen als solo). Die Reviews fanden echte Fehler (Startname nach Umbenennung, späte Bestätigung schließt nie, Rechtedialog-Enter, fehlende Agent-Zeilen), das ist Rollenfolge, kein Workflow-Mehrwert. | kein Mehrwert über solo |
 
 ## 2026-10-22 ~/[[AGENTS]].md entfernt, Opus-Effort wieder high
 
@@ -797,3 +963,10 @@ Fall, fuer den ein Kill-Switch da ist.
 ### Messung
 
 - Ab Task 3 des Plans Vault-Wächter: Runden je Task und Anteil Minor im Ledger `~/.local/share/sdd-vault-waechter/progress.md` zählen. Das Abschlussreview zeigt, ob etwas durchgerutscht ist.
+
+## 2027-01-01 Vault-Regeln auf eine kurze Datei, Totmannschalter
+
+- **Änderung:** Vault-Regeln stehen nur noch in `AGENTS.md` (3,6 statt 15,9 KB), `CLAUDE.md` bindet sie ein, Einzelheiten liegen im Vault-Handbuch. Neuer Totmannschalter misst stündlich den letzten Erfolg wichtiger Zeitjobs. Web-Abrufe in der Shell per `curl -s -o <Datei>`.
+- **Grund:** In 14 Tagen rund 95 umgeleitete `curl`-Aufrufe und 50 Lesesperren im Vault, meist auf `CLAUDE.md`. Ein Wochenjob scheiterte vier Läufe lang unbemerkt.
+- **Erwartung:** Weniger als 20 Lesesperren in 14 Tagen, kein Fehler in der Ablage, jeder Ausfall spätestens nach seiner Frist plus drei Stunden gemeldet.
+- **Messung:** Fünf Regelfragen in zwei echten Läufen richtig beantwortet, auch mit gesperrter `CLAUDE.md`. Totmann: 10 Tests grün, beim ersten Lauf zwei echte Ausfälle gefunden. Nächste Messung am 15.01.2027.

@@ -11,7 +11,8 @@ Ausgangspunkt am 2026-09-24: Wochenlimit trotz Claude Max 20x regelmaessig geris
 | `claude-md/CLAUDE.md` | Globale Regeln (`~/.claude/CLAUDE.md`), aktuelle Fassung |
 | `claude-md/Changelog.md` | Was sich wann geaendert hat und warum |
 | `claude-md/history/` | Archivierte Vorfassungen, je Aenderung eine Datei |
-| `vault/CLAUDE.md` | KI-agnostische Regeln fuer das Obsidian-Vault (Struktur, Daily-Note-Pattern, Projekte, Research) |
+| `vault/AGENTS.md` | KI-agnostische Regeln fuer das Obsidian-Vault, kurz; `vault/CLAUDE.md` bindet sie ein, Einzelheiten in `vault/Vault-Handbuch.md` |
+| `totmann/` | Totmannschalter: meldet, wenn ein wichtiger Zeitjob ausbleibt oder scheitert; eigene Jobs in `JOBS` eintragen |
 | `lernen/Lernplan.md` | Module der Skaile Academy, auf Abende verteilt, mit 20-Minuten-Minimalfassung |
 | `lernen/Retro-Log.md` | Datierte Eintraege: Aenderung, Grund, Erwartung, Messung |
 | `lernen/kurs-notizen/` | Eine Notiz pro Kursmodul, aus der Vorlage |
