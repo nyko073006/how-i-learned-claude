@@ -970,3 +970,13 @@ Fall, fuer den ein Kill-Switch da ist.
 - **Grund:** In 14 Tagen rund 95 umgeleitete `curl`-Aufrufe und 50 Lesesperren im Vault, meist auf `CLAUDE.md`. Ein Wochenjob scheiterte vier Läufe lang unbemerkt.
 - **Erwartung:** Weniger als 20 Lesesperren in 14 Tagen, kein Fehler in der Ablage, jeder Ausfall spätestens nach seiner Frist plus drei Stunden gemeldet.
 - **Messung:** Fünf Regelfragen in zwei echten Läufen richtig beantwortet, auch mit gesperrter `CLAUDE.md`. Totmann: 10 Tests grün, beim ersten Lauf zwei echte Ausfälle gefunden. Nächste Messung am 15.01.2027.
+
+## 2027-01-01 Memory-Index gekürzt, doppelter MCP-Server entfernt
+
+- **Änderung:** Im Memory-Index stehen nur noch `[[datei]]` und der Hinweis. Titel, die bloß den Dateinamen wiederholen, sind weg, alle 173 Einträge bleiben. Higgsfield war lokal und als claude.ai-Connector eingetragen, der lokale Eintrag ist entfernt.
+- **Grund:** Der Index war mit rund 10k Token der größte eigene Posten im Startkontext.
+- **Messung:** Teststart ohne MCP-Server 22.008 auf 20.384 Token. In 20 von 20 Probeläufen (10 Fragen, je zweimal) öffnete Claude die richtige Notiz, vorher 10 von 10.
+- **Verworfen:** Seltene Themen in drei eigene Indexdateien auslagern. Das sparte 2,2k statt 1,6k, aber nur in 15 von 20 Läufen wurde die richtige Notiz geöffnet.
+- **Ohne Wirkung im Terminal:** Der Start blieb dort bei rund 66,5k. Claude Code hatte den doppelten Server schon ausgeblendet, und die Werkzeugnamen des Connectors sind länger. Für die Desktop-App sind rund 7,5k weniger errechnet, nicht gemessen.
+- **Skills:** In 22 von 24 Probeläufen (12 Alltagssätze, je zweimal, ohne Hooks und MCP) lud Claude den passenden Skill von selbst.
+- **Gelernt:** `claude mcp remove` löscht auch die Anmeldung beim Server.

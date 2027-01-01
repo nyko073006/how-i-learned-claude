@@ -1,6 +1,6 @@
 # Token-Setup: wie ich das Wochenlimit halte
 
-Stand 22.10.2026, Claude Code 2.1.x, Plan Claude Max 20x.
+Stand 22.10.2026, Claude Code 2.1.x, Plan Claude Max 20x. Die Startkontext-Diät ist am 01.01.2027 ergänzt. Regeln und Modellverteilung haben sich seitdem geändert, maßgeblich ist [`../claude-md/CLAUDE.md`](../claude-md/CLAUDE.md).
 
 Bis zum 24.09.2026 habe ich das Wochenlimit regelmäßig gerissen. Seit dem Umbau ist das nicht mehr passiert: In der ersten Woche lag ich einen Tag vor dem Reset bei 65 %, Anfang Oktober bei höchstens 10 % je Fenster. Mehr Kontingent hatte ich nicht. Geändert hat sich, wie ich arbeite.
 
@@ -63,12 +63,27 @@ Gemessen habe ich jeweils die `usage` des ersten Requests im Transkript (`~/.cla
 | 2 | Vercel-Plugin nur noch im Projekt, das es braucht (`settings.local.json`), Skill-Budget 0.005 | 61k |
 | 3 | CLAUDE.md und MEMORY.md gestrafft, ohne eine Regel zu ändern | rund 59k |
 
+### Nachtrag 01.01.2027: Memory-Index
+
+Der Index war mit rund 10k Token mein größter eigener Posten. Ich habe zwei Kürzungen mit denselben zehn Fragen verglichen und gezählt, ob Claude die richtige Notiz öffnet. Gemessen ist ein Teststart ohne MCP-Server, die Werte sind deshalb nicht mit der Tabelle oben vergleichbar.
+
+| Fassung | Teststart | Richtige Notiz geöffnet |
+|---|---|---|
+| Vorher: `[Titel](datei.md) — Hinweis` | 22,0k | 10 von 10 |
+| Seltene Themen in drei eigene Indexdateien ausgelagert | 19,8k | 15 von 20 |
+| Nur doppelte Titel gestrichen: `[[datei]] Hinweis` | 20,4k | 20 von 20 |
+
+Geblieben ist die dritte Fassung. Die zweite spart etwas mehr, aber Claude übersprang den Zwischenschritt zu oft.
+
 Was ich dabei gelernt habe:
 
 - **Erst zählen, dann löschen.** Ich habe die Aufrufe je Tool, Agent und Skill aus 30 Tagen Transkripten gezählt. 96 von 125 Skills und mehrere Connectoren hatten null Aufrufe.
 - **`permissions.deny` auf `mcp__<server>`** entfernt die Tools, aber nicht die Anweisungen des Servers. Die verschwinden erst mit `/mcp disable` oder wenn man den Connector auf claude.ai trennt.
 - **`enabledPlugins` wird tief zusammengeführt.** `true` in der Projektdatei schlägt `false` in der globalen Datei. So bleibt ein Plugin global aus und ist im Projekt an. Beim Anlegen eines Worktrees kopiert Claude Code `settings.local.json` mit.
-- **Der Index der Memory-Datei lädt in jeder Session.** Eine Zeile pro Eintrag, Details stehen in der Einzeldatei.
+- **Der Index der Memory-Datei lädt in jeder Session.** Eine Zeile pro Eintrag, Details stehen in der Einzeldatei. Jeder Eintrag muss direkt im Index stehen, und der Dateiname muss für sich sprechen.
+- **Nach dem Kürzen die Qualität messen, nicht nur die Tokens.** Ein paar Probefragen per `claude -p` mit reinen Lesewerkzeugen reichen, um zu sehen, ob die Notizen noch gefunden werden.
+- **Ein doppelt eingetragener MCP-Server kostet im Terminal nichts extra.** Steht dieselbe Adresse lokal und als claude.ai-Connector, blendet Claude Code den Connector aus. In der Desktop-App waren beide geladen.
+- **`claude mcp remove` löscht auch die Anmeldung.** Wer den Server danach wieder einträgt, muss sich neu anmelden.
 
 ## context-mode
 
