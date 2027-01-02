@@ -79,7 +79,7 @@ Andrej Karpathy beschreibt ein Pattern bei dem ein LLM ein strukturiertes Wiki i
 Nicht den kompletten Wiki-Ansatz (eigenes Verzeichnis, Schema-Layer), sondern drei Kern-Workflows integriert in die bestehende PARA-Struktur:
 
 1. **Ingest** — Dieser Skill. Vernetzt neue Notizen und aktualisiert Synthese-Seiten.
-2. **Lint** — Woechentlicher Gesundheits-Check (separater Skill, siehe [`../lint/`](../lint/)).
+2. **Lint** — Woechentlicher Gesundheits-Check (separater Skill).
 3. **Synthese** — Teil des Ingest-Workflows, kein eigener Skill.
 
 ### Der Performance-Gewinn
@@ -113,4 +113,4 @@ ingest/
 ## Quellen
 
 - [Karpathy LLM Wiki Gist](https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f)
-- Komplementaerer Skill: [`../lint/`](../lint/) — woechentlicher Vault-Gesundheits-Check
+- Komplementaerer Skill: `lint` — woechentlicher Vault-Gesundheits-Check
